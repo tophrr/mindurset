@@ -1,6 +1,7 @@
 package com.mindurset.app
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -17,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.mindurset.app.data.prefs.AppLocale
+import com.mindurset.app.data.reminder.ReminderNotifier
 import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.auth.AuthErrorCode
 import com.mindurset.app.domain.auth.AuthResult
@@ -46,6 +48,8 @@ sealed interface SessionState {
 private const val LOCALE_READ_TIMEOUT_MS = 150L
 
 class MainActivity : ComponentActivity() {
+    private var openCheckInFromNotification by mutableStateOf(false)
+
     override fun attachBaseContext(newBase: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             super.attachBaseContext(newBase)
@@ -65,8 +69,19 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(AppLocale.wrapContext(newBase, storedLanguage))
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (shouldOpenCheckIn(intent)) {
+            openCheckInFromNotification = true
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (shouldOpenCheckIn(intent)) {
+            openCheckInFromNotification = true
+        }
         // The app is light-only, so the system bars always need dark icons. The default follows the
         // system theme, which leaves white icons over the pale background when the phone is in dark
         // mode and makes the clock and battery unreadable.
@@ -168,6 +183,8 @@ class MainActivity : ComponentActivity() {
                                         initialAuthErrorDetail = failed?.let {
                                             if (it.code == AuthErrorCode.PROVIDER_DISABLED) it.detailCode else null
                                         },
+                                        openCheckIn = openCheckInFromNotification,
+                                        onOpenCheckInConsumed = { openCheckInFromNotification = false },
                                     )
                                 }
                             }
@@ -177,4 +194,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun shouldOpenCheckIn(intent: Intent?): Boolean = intent?.action == ReminderNotifier.ACTION_OPEN_CHECK_IN
 }

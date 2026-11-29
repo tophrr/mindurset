@@ -12,6 +12,7 @@ import com.mindurset.app.data.local.LocalDataWiperImpl
 import com.mindurset.app.data.local.LocalUserIdMigrator
 import com.mindurset.app.data.local.MindUrSetDatabase
 import com.mindurset.app.data.prefs.DataStorePreferences
+import com.mindurset.app.data.reminder.WorkManagerReminderScheduler
 import com.mindurset.app.data.remote.GenerationClient
 import com.mindurset.app.data.remote.SummaryWorker
 import com.mindurset.app.data.remote.isNetworkAvailable
@@ -43,6 +44,7 @@ import com.mindurset.app.domain.repository.MicroActionRepository
 import com.mindurset.app.domain.repository.OnboardingBaselineRepository
 import com.mindurset.app.domain.repository.PreferencesStore
 import com.mindurset.app.domain.repository.ProfileRepository
+import com.mindurset.app.domain.repository.ReminderScheduler
 import com.mindurset.app.domain.repository.SafetyRepository
 import com.mindurset.app.domain.repository.SessionRepository
 import com.mindurset.app.domain.repository.SessionStore
@@ -72,6 +74,8 @@ class AppContainer(context: Context) {
     val generationClient: GenerationClient = GenerationClient(BuildConfig.GENERATION_BASE_URL)
 
     val preferencesStore: PreferencesStore = preferences
+
+    val reminderScheduler: ReminderScheduler = WorkManagerReminderScheduler(context)
 
     private val localAuthRepository =
         AuthRepositoryImpl(
@@ -162,6 +166,7 @@ class AppContainer(context: Context) {
             database = database,
             preferencesStore = preferencesStore,
             summaryScheduler = summaryWorker,
+            reminderScheduler = reminderScheduler,
         )
 
     private val backupLocalStore =

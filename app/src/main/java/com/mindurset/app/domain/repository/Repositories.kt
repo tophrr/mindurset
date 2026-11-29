@@ -21,6 +21,7 @@ import com.mindurset.app.domain.model.TrustedContact
 import com.mindurset.app.domain.model.UserAccount
 import com.mindurset.app.domain.model.UserProfile
 import com.mindurset.app.domain.usecase.ExportSnapshot
+import com.mindurset.app.domain.usecase.IsQuietHour
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -121,6 +122,10 @@ interface ProfileRepository {
 interface PreferencesStore {
     val reminderEnabled: Flow<Boolean>
     val reminderHour: Flow<Int>
+    val reminderMinute: Flow<Int> get() = flowOf(0)
+    val quietStartHour: Flow<Int> get() = flowOf(IsQuietHour.START_HOUR)
+    val quietEndHour: Flow<Int> get() = flowOf(IsQuietHour.END_HOUR)
+    val lastReminderEpochDay: Flow<Long?> get() = flowOf(null)
     val language: Flow<String>
     val theme: Flow<String>
     val memoryEnabled: Flow<Boolean>
@@ -133,6 +138,14 @@ interface PreferencesStore {
     suspend fun setReminderEnabled(enabled: Boolean)
 
     suspend fun setReminderHour(hour: Int)
+
+    suspend fun setReminderMinute(minute: Int) = Unit
+
+    suspend fun setQuietStartHour(hour: Int) = Unit
+
+    suspend fun setQuietEndHour(hour: Int) = Unit
+
+    suspend fun setLastReminderEpochDay(epochDay: Long) = Unit
 
     suspend fun setLanguage(language: String)
 
@@ -250,6 +263,13 @@ interface SessionSummaryRepository {
 /** Assembles the compact three-layer memory string for generation prompts, or null when off. */
 interface MemoryContextProvider {
     suspend fun contextFor(userId: String): String?
+}
+
+/** Schedules or cancels the daily check-in reminder in the background. */
+interface ReminderScheduler {
+    fun scheduleDaily(hour: Int, minute: Int)
+
+    fun cancel()
 }
 
 /** Schedules background session summarisation when a reframe or companion session closes. */

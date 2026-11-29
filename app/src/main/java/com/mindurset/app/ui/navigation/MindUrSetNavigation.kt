@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,6 +92,8 @@ fun MindUrSetNavigation(
     showOfflineFallbackNotice: Boolean = false,
     initialAuthErrorKey: String? = null,
     initialAuthErrorDetail: String? = null,
+    openCheckIn: Boolean = false,
+    onOpenCheckInConsumed: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -101,6 +104,17 @@ fun MindUrSetNavigation(
 
     var offlineNoticeVisible by rememberSaveable(showOfflineFallbackNotice) {
         mutableStateOf(showOfflineFallbackNotice)
+    }
+
+    LaunchedEffect(openCheckIn, startDestination, currentRoute) {
+        if (openCheckIn &&
+            startDestination == Routes.DASHBOARD &&
+            currentRoute != null &&
+            currentRoute !in setOf(Routes.LOGIN, Routes.CONSENT, Routes.ONBOARDING)
+        ) {
+            onOpenCheckInConsumed()
+            navController.navigate(Routes.checkIn()) { launchSingleTop = true }
+        }
     }
 
     val session by container.sessionStore.session.collectAsState(initial = null)
@@ -168,6 +182,8 @@ fun MindUrSetNavigation(
         scope.launch {
             val session = container.sessionStore.current()
             if (deleteLocalData && session != null) {
+                container.reminderScheduler.cancel()
+                container.preferencesStore.setReminderEnabled(false)
                 container.authRepository.deleteAccount(session.userId)
                 container.preferencesStore.setMemoryNote(session.userId, "")
             } else if (session != null && !session.isAnonymous) {
