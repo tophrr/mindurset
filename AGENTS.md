@@ -70,9 +70,10 @@ Several agents share this machine. Every Gradle invocation goes through
 - A screen is a pair: `ui/<area>/<Name>Screen.kt` and `ui/<area>/<Name>ViewModel.kt`, with routes
   declared in `ui/navigation/Routes.kt`.
 - Copy stays non-punitive: no streak, no "you missed", no red badges, no loss framing.
-- The generation endpoint comes from `BuildConfig.GENERATION_BASE_URL`: empty in release, loopback in
-  debug (`-Pmindurset.endpoint=http://<host>:8787` for a handset on the same network). Never hardcode
-  it, and keep the cleartext permission inside `app/src/debug/` only.
+- The generation endpoint comes from `BuildConfig.GENERATION_BASE_URL`: the deployed Worker in
+  `buildTypes.release`, loopback in debug (`-Pmindurset.endpoint=http://<host>:8787` overrides either
+  for a handset on the same network). Never hardcode it, and keep the cleartext permission inside
+  `app/src/debug/` only.
 - Follow the surrounding file rather than inventing a new structure; this codebase is small on
   purpose.
 
