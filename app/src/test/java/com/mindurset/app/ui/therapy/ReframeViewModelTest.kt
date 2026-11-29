@@ -173,6 +173,10 @@ class ReframeViewModelTest {
         val stored = sessions.messages.single { it.role == ReframeViewModel.ROLE_GENERATION }
         assertEquals("v1.1.0", stored.promptVersion)
         assertEquals("test-model", stored.modelVersion)
+        assertEquals(listOf("who-stress-01#p3"), stored.sourceIds)
+
+        val resumed = viewModel()
+        assertEquals(listOf("who-stress-01#p3"), resumed.state.value.sources)
     }
 
     @Test

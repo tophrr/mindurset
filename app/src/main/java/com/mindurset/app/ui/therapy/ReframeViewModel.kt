@@ -299,6 +299,7 @@ class ReframeViewModel(
                 createdAt = now(),
                 promptVersion = response.promptVersion,
                 modelVersion = response.modelVersion,
+                sourceIds = response.sourceIds,
             ),
         )
         _state.update {
@@ -362,6 +363,7 @@ class ReframeViewModel(
                 generated = generationRow != null,
                 distortion = lines.firstOrNull().orEmpty(),
                 perspectives = lines.drop(1),
+                sources = generationRow?.sourceIds.orEmpty(),
             )
     }
 

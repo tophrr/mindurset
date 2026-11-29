@@ -6,13 +6,16 @@ import com.mindurset.app.data.remote.GenerationClient
 import com.mindurset.app.data.remote.GenerationResponse
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.model.OfflineExercise
+import com.mindurset.app.domain.model.ReframeSession
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.domain.model.SafetyEvent
+import com.mindurset.app.domain.model.SessionMessage
 import com.mindurset.app.domain.repository.CheckInRepository
 import com.mindurset.app.domain.repository.MemoryContextProvider
 import com.mindurset.app.domain.repository.OfflineExerciseLibrary
 import com.mindurset.app.domain.repository.PreferencesStore
 import com.mindurset.app.domain.repository.SafetyRepository
+import com.mindurset.app.domain.repository.SessionRepository
 import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.repository.SessionSummaryScheduler
 import com.mindurset.app.domain.usecase.SelectOfflineExercise
@@ -21,6 +24,7 @@ import com.mindurset.app.safety.RiskScreening
 import com.mindurset.app.safety.Screening
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +54,7 @@ class CompanionViewModel(
     private val generationClient: GenerationClient,
     private val safetyRepository: SafetyRepository,
     private val sessionStore: SessionStore,
+    private val sessionRepository: SessionRepository? = null,
     private val checkInRepository: CheckInRepository? = null,
     private val preferencesStore: PreferencesStore? = null,
     private val exerciseLibrary: OfflineExerciseLibrary? = null,
@@ -84,7 +89,16 @@ class CompanionViewModel(
     private var pendingAsq: PendingAsq? = null
     private var activeUserId: String? = null
     private var sessionId: String = newId()
+    private var persistedSession: ReframeSession? = null
+    private var nextSequence: Int = 0
     private var lastSummarisedLineCount: Int = 0
+    private var restoreJob: Job? = null
+
+    init {
+        if (sessionRepository != null) {
+            restoreJob = scope.launch { restore() }
+        }
+    }
 
     fun selectMode(mode: CompanionSupportMode) {
         if (_uiState.value.replyState != CompanionReplyState.Sending && _asq.value == null) {
@@ -105,11 +119,11 @@ class CompanionViewModel(
         val screening = RiskScreening.screenLocal(clean)
         if (screening.halts) {
             lastRequest = null
-            handleScreening(screening, trigger = TRIGGER_MESSAGE, heldReply = null)
+            handleScreening(screening, trigger = TRIGGER_MESSAGE, heldReply = null, heldRequest = null)
             return
         }
 
-        val request = PendingRequest(clean, _uiState.value.supportMode)
+        val request = PendingRequest(clean, _uiState.value.supportMode, createdAt = now())
         lastRequest = request
         _uiState.update {
             it.copy(
@@ -157,25 +171,31 @@ class CompanionViewModel(
         }
         when (held) {
             is PendingAsq.ClassifierReply -> {
-                val response = held.response
-                _uiState.update {
-                    it.copy(
-                        lines = it.lines + CompanionLine(
-                            text = response.message,
-                            fromUser = false,
-                            sourceIds = response.sourceIds,
-                        ),
-                        replyState = CompanionReplyState.Reply(response),
-                        resourcesOffered = false,
-                        asqSupportOffered = true,
-                    )
+                scope.launch {
+                    restoreJob?.join()
+                    val userId = sessionStore.current()?.userId?.also { activeUserId = it }
+                    val response = held.response
+                    persistExchange(userId = userId, request = held.request, response = response)
+                    lastRequest = null
+                    _uiState.update {
+                        it.copy(
+                            lines = it.lines + CompanionLine(
+                                text = response.message,
+                                fromUser = false,
+                                sourceIds = response.sourceIds,
+                            ),
+                            replyState = CompanionReplyState.Reply(response),
+                            resourcesOffered = false,
+                            asqSupportOffered = true,
+                        )
+                    }
                 }
             }
 
             is PendingAsq.LocalFloor, null -> {
                 scope.launch {
                     val exercise = selectOfflineExercise(
-                        PendingRequest(message = "", mode = _uiState.value.supportMode),
+                        PendingRequest(message = "", mode = _uiState.value.supportMode, createdAt = now()),
                     )
                     _uiState.update {
                         it.copy(
@@ -204,10 +224,26 @@ class CompanionViewModel(
     /** Closes the current chat round and enqueues a summary when memory is enabled and grounded. */
     fun endSession() {
         if (_uiState.value.replyState == CompanionReplyState.Sending || _asq.value != null) return
+        restoreJob?.cancel()
         enqueueSummaryIfGrounded()
+        val active = persistedSession
+        val repo = sessionRepository
+        if (active != null && repo != null) {
+            val completedAt = now()
+            scope.launch {
+                repo.save(
+                    active.copy(
+                        status = ReframeSession.STATUS_COMPLETED,
+                        completedAt = completedAt,
+                    ),
+                )
+            }
+        }
+        persistedSession = null
         lastRequest = null
         pendingAsq = null
         lastSummarisedLineCount = 0
+        nextSequence = 0
         sessionId = newId()
         _uiState.update { CompanionUiState(supportMode = it.supportMode) }
     }
@@ -253,6 +289,7 @@ class CompanionViewModel(
         _uiState.update { it.copy(replyState = CompanionReplyState.Sending) }
         scope.launch {
             try {
+                restoreJob?.join()
                 val userId = sessionStore.current()?.userId?.also { activeUserId = it }
                 val context = userId?.let { memoryContextProvider?.contextFor(it) }
                 val response = generationClient.reply(request.message, request.mode.workerMode, context)
@@ -260,9 +297,11 @@ class CompanionViewModel(
                 val combined = RiskScreening.screenWith(request.message, response.classifierLevel())
                 if (combined.halts) {
                     _uiState.update { it.copy(replyState = CompanionReplyState.Idle, resourcesOffered = false) }
-                    handleScreening(combined, trigger = TRIGGER_CLASSIFIER, heldReply = response)
+                    handleScreening(combined, trigger = TRIGGER_CLASSIFIER, heldReply = response, heldRequest = request)
                     return@launch
                 }
+                persistExchange(userId = userId, request = request, response = response)
+                lastRequest = null
                 _uiState.update {
                     it.copy(
                         lines = it.lines + CompanionLine(
@@ -285,6 +324,82 @@ class CompanionViewModel(
         }
     }
 
+    private suspend fun restore() {
+        val repo = sessionRepository ?: return
+        val userId = sessionStore.current()?.userId ?: return
+        activeUserId = userId
+        val active = repo.findActiveCompanion(userId) ?: return
+        val stored = repo.messages(active.id)
+        val restoredLines = CompanionSessionMapper.toLines(stored)
+        if (restoredLines.isEmpty()) return
+        if (_uiState.value.lines.isNotEmpty()) return
+        persistedSession = active
+        sessionId = active.id
+        nextSequence = CompanionSessionMapper.nextSequence(stored)
+        lastSummarisedLineCount = restoredLines.size
+        _uiState.update { it.copy(lines = restoredLines) }
+    }
+
+    private suspend fun persistExchange(userId: String?, request: PendingRequest, response: GenerationResponse) {
+        val repo = sessionRepository ?: return
+        val uid = userId ?: return
+        val session = ensureCompanionSession(repo, uid, request.createdAt)
+        val userSeq = nextSequence
+        val assistantSeq = userSeq + 1
+        nextSequence = assistantSeq + 1
+        val replyTime = maxOf(now(), request.createdAt)
+        repo.appendMessage(
+            SessionMessage(
+                id = newId(),
+                sessionId = session.id,
+                role = CompanionSessionMapper.ROLE_USER,
+                content = request.message,
+                sequence = userSeq,
+                createdAt = request.createdAt,
+            ),
+        )
+        repo.appendMessage(
+            SessionMessage(
+                id = newId(),
+                sessionId = session.id,
+                role = CompanionSessionMapper.ROLE_ASSISTANT,
+                content = response.message,
+                sequence = assistantSeq,
+                createdAt = replyTime,
+                promptVersion = response.promptVersion,
+                modelVersion = response.modelVersion,
+                sourceIds = response.sourceIds,
+            ),
+        )
+        val updated = session.copy(
+            currentStep = nextSequence,
+            promptVersion = response.promptVersion,
+            modelVersion = response.modelVersion,
+        )
+        persistedSession = updated
+        repo.save(updated)
+    }
+
+    private suspend fun ensureCompanionSession(
+        repo: SessionRepository,
+        userId: String,
+        startedAt: Long,
+    ): ReframeSession {
+        persistedSession?.let { return it }
+        val existing = repo.findActiveCompanion(userId)
+        if (existing != null) {
+            persistedSession = existing
+            sessionId = existing.id
+            nextSequence = CompanionSessionMapper.nextSequence(repo.messages(existing.id))
+            return existing
+        }
+        val started = repo.startCompanion(userId = userId, now = startedAt)
+        persistedSession = started
+        sessionId = started.id
+        nextSequence = 0
+        return started
+    }
+
     /**
      * The classifier could not answer. Fail closed: one tier up from the floor, and the offline copy
      * gains a way to reach a person when the raised level is the L1 affordance.
@@ -293,7 +408,7 @@ class CompanionViewModel(
         val screening = RiskScreening.screenWith(request.message, classifier = null)
         if (screening.halts) {
             addOfflineFallback(state, exercise = null)
-            handleScreening(screening, trigger = TRIGGER_CLASSIFIER_UNAVAILABLE, heldReply = null)
+            handleScreening(screening, trigger = TRIGGER_CLASSIFIER_UNAVAILABLE, heldReply = null, heldRequest = null)
             return
         }
         val exercise = selectOfflineExercise(request)
@@ -303,7 +418,12 @@ class CompanionViewModel(
         }
     }
 
-    private fun handleScreening(screening: Screening, trigger: String, heldReply: GenerationResponse?) {
+    private fun handleScreening(
+        screening: Screening,
+        trigger: String,
+        heldReply: GenerationResponse?,
+        heldRequest: PendingRequest?,
+    ) {
         recordSafetyEvent(level = screening.level, patternId = screening.patternId, trigger = trigger)
         if (screening.level >= RiskLevel.L3) {
             _crisisThirdParty.value = screening.thirdParty
@@ -311,8 +431,8 @@ class CompanionViewModel(
         } else {
             // L2 is the ambiguous rung: the ASQ items decide, not the phrase table alone.
             pendingAsq =
-                if (heldReply != null) {
-                    PendingAsq.ClassifierReply(heldReply, screening.thirdParty)
+                if (heldReply != null && heldRequest != null) {
+                    PendingAsq.ClassifierReply(heldReply, heldRequest, screening.thirdParty)
                 } else {
                     PendingAsq.LocalFloor(screening.thirdParty)
                 }
@@ -355,13 +475,40 @@ class CompanionViewModel(
         }
     }
 
-    private data class PendingRequest(val message: String, val mode: CompanionSupportMode)
+    private data class PendingRequest(val message: String, val mode: CompanionSupportMode, val createdAt: Long)
 
     private sealed interface PendingAsq {
         data class LocalFloor(val thirdParty: Boolean = false) : PendingAsq
 
-        data class ClassifierReply(val response: GenerationResponse, val thirdParty: Boolean = false) : PendingAsq
+        data class ClassifierReply(
+            val response: GenerationResponse,
+            val request: PendingRequest,
+            val thirdParty: Boolean = false,
+        ) : PendingAsq
     }
+}
+
+internal object CompanionSessionMapper {
+    const val ROLE_USER = "user"
+    const val ROLE_ASSISTANT = "assistant"
+
+    fun toLines(messages: List<SessionMessage>): List<CompanionLine> = messages
+        .sortedWith(compareBy<SessionMessage>({ it.sequence }, { it.createdAt }, { it.id }))
+        .mapNotNull { message ->
+            when (message.role) {
+                ROLE_USER -> CompanionLine(text = message.content, fromUser = true)
+
+                ROLE_ASSISTANT -> CompanionLine(
+                    text = message.content,
+                    fromUser = false,
+                    sourceIds = message.sourceIds,
+                )
+
+                else -> null
+            }
+        }
+
+    fun nextSequence(messages: List<SessionMessage>): Int = (messages.maxOfOrNull { it.sequence } ?: -1) + 1
 }
 
 /** The reply's own level, or null when it is not one the client knows. */

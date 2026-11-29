@@ -86,6 +86,7 @@ fun CompanionScreen(onOpenDrawer: () -> Unit, onCrisis: (RiskLevel, Boolean) -> 
             generationClient = container.generationClient,
             safetyRepository = container.safetyRepository,
             sessionStore = container.sessionStore,
+            sessionRepository = container.sessionRepository,
             checkInRepository = container.checkInRepository,
             preferencesStore = container.preferencesStore,
             exerciseLibrary = exerciseLibrary,

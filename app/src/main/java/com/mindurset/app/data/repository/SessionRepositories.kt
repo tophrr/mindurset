@@ -22,11 +22,21 @@ import com.mindurset.app.domain.repository.SafetyRepository
 import com.mindurset.app.domain.repository.SessionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
 import java.util.UUID
 
-class SessionRepositoryImpl(private val sessionDao: ReframeSessionDao, private val messageDao: SessionMessageDao) :
-    SessionRepository {
-    override suspend fun start(userId: String, checkInId: String?, now: Long): ReframeSession {
+class SessionRepositoryImpl(
+    private val sessionDao: ReframeSessionDao,
+    private val messageDao: SessionMessageDao,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : SessionRepository {
+    override suspend fun start(userId: String, checkInId: String?, now: Long): ReframeSession =
+        startSession(userId = userId, checkInId = checkInId, now = now, kind = ReframeSession.KIND_REFRAME)
+
+    override suspend fun startCompanion(userId: String, now: Long): ReframeSession =
+        startSession(userId = userId, checkInId = null, now = now, kind = ReframeSession.KIND_COMPANION)
+
+    private suspend fun startSession(userId: String, checkInId: String?, now: Long, kind: String): ReframeSession {
         val session =
             ReframeSession(
                 id = UUID.randomUUID().toString(),
@@ -38,12 +48,16 @@ class SessionRepositoryImpl(private val sessionDao: ReframeSessionDao, private v
                 modelVersion = null,
                 startedAt = now,
                 completedAt = null,
+                kind = kind,
             )
         sessionDao.upsert(session.toEntity(now))
         return session
     }
 
     override suspend fun findActive(userId: String): ReframeSession? = sessionDao.findActive(userId)?.toModel()
+
+    override suspend fun findActiveCompanion(userId: String): ReframeSession? =
+        sessionDao.findActiveCompanion(userId)?.toModel()
 
     override suspend fun findById(id: String): ReframeSession? = sessionDao.findById(id)?.toModel()
 
@@ -53,7 +67,7 @@ class SessionRepositoryImpl(private val sessionDao: ReframeSessionDao, private v
     override suspend fun all(userId: String): List<ReframeSession> = sessionDao.allForUser(userId).map { it.toModel() }
 
     override suspend fun save(session: ReframeSession) {
-        sessionDao.upsert(session.toEntity(session.startedAt))
+        sessionDao.upsert(session.toEntity(clock()))
     }
 
     override suspend fun appendMessage(message: SessionMessage) {
@@ -109,7 +123,26 @@ class ConsentRepositoryImpl(private val dao: ConsentRecordDao) : ConsentReposito
     }
 }
 
-private fun ReframeSession.toEntity(updatedAt: Long) = ReframeSessionEntity(
+internal object SessionSourceIds {
+    fun encode(sourceIds: List<String>): String? {
+        val clean = sourceIds.map { it.trim() }.filter { it.isNotEmpty() }
+        if (clean.isEmpty()) return null
+        return JSONArray(clean).toString()
+    }
+
+    fun decode(raw: String?): List<String> {
+        val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+        val array = runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
+        return buildList(array.length()) {
+            for (index in 0 until array.length()) {
+                val item = (array.opt(index) as? String)?.trim()
+                if (!item.isNullOrEmpty()) add(item)
+            }
+        }
+    }
+}
+
+internal fun ReframeSession.toEntity(updatedAt: Long) = ReframeSessionEntity(
     id = id,
     userId = userId,
     checkInId = checkInId,
@@ -121,9 +154,10 @@ private fun ReframeSession.toEntity(updatedAt: Long) = ReframeSessionEntity(
     completedAt = completedAt,
     createdAt = startedAt,
     updatedAt = updatedAt,
+    kind = kind,
 )
 
-private fun ReframeSessionEntity.toModel() = ReframeSession(
+internal fun ReframeSessionEntity.toModel() = ReframeSession(
     id = id,
     userId = userId,
     checkInId = checkInId,
@@ -133,9 +167,10 @@ private fun ReframeSessionEntity.toModel() = ReframeSession(
     modelVersion = modelVersion,
     startedAt = startedAt,
     completedAt = completedAt,
+    kind = kind,
 )
 
-private fun SessionMessage.toEntity() = SessionMessageEntity(
+internal fun SessionMessage.toEntity() = SessionMessageEntity(
     id = id,
     sessionId = sessionId,
     role = role,
@@ -144,9 +179,10 @@ private fun SessionMessage.toEntity() = SessionMessageEntity(
     createdAt = createdAt,
     promptVersion = promptVersion,
     modelVersion = modelVersion,
+    sourceIds = SessionSourceIds.encode(sourceIds),
 )
 
-private fun SessionMessageEntity.toModel() = SessionMessage(
+internal fun SessionMessageEntity.toModel() = SessionMessage(
     id = id,
     sessionId = sessionId,
     role = role,
@@ -155,6 +191,7 @@ private fun SessionMessageEntity.toModel() = SessionMessage(
     createdAt = createdAt,
     promptVersion = promptVersion,
     modelVersion = modelVersion,
+    sourceIds = SessionSourceIds.decode(sourceIds),
 )
 
 private fun MicroAction.toEntity() = MicroActionEntity(
