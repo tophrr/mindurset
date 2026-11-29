@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icon.png" width="120" alt="Mind-Ur-Set">
+</p>
+
 # Mind-Ur-Set
 
 ![Android Tests](https://github.com/tophrr/mindurset/actions/workflows/android.yml/badge.svg)
