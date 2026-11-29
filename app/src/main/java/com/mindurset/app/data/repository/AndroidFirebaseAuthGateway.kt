@@ -154,6 +154,7 @@ class AndroidFirebaseAuthGateway(context: Context, private val ioDispatcher: Cor
         isAnonymous = isAnonymous,
         emailVerified = isEmailVerified,
         createdAtMillis = metadata?.creationTimestamp,
+        displayName = displayName,
     )
 
     private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { cont ->
