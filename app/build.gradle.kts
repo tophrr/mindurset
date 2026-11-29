@@ -10,9 +10,11 @@ plugins {
 // it must still build: the plugin is applied only when the file is there, and Firebase identity is a
 // runtime fallback rather than a hard dependency. With the file absent the app keeps its local account
 // path and `AuthRepository` reports Firebase as unavailable instead of crashing at startup.
-if (file("google-services.json").exists()) {
-    apply(plugin = libs.plugins.google.services.get().pluginId)
-}
+val googleServicesPlugin =
+    libs.plugins.google.services
+        .get()
+        .pluginId
+if (file("google-services.json").exists()) apply(plugin = googleServicesPlugin)
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
