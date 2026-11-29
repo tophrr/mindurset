@@ -201,4 +201,12 @@ object AppIcons {
     val Logout: ImageVector by lazy {
         icon("Logout", "M14.5 6.5 H7 v11 h7.5", "M12.5 12 h8", "M17.5 8.5 l3.5 3.5 -3.5 3.5")
     }
+    val Share: ImageVector by lazy {
+        icon(
+            "Share",
+            "M12 14.5 V4.5",
+            "M8.5 8 L12 4.5 L15.5 8",
+            "M5.5 13 v5 a1.5 1.5 0 0 0 1.5 1.5 h10 a1.5 1.5 0 0 0 1.5 -1.5 v-5",
+        )
+    }
 }

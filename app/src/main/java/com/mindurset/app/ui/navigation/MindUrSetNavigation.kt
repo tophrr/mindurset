@@ -66,6 +66,7 @@ import com.mindurset.app.ui.info.DataConsentScreen
 import com.mindurset.app.ui.memory.MemoryManagerRoute
 import com.mindurset.app.ui.menu.AppDrawer
 import com.mindurset.app.ui.onboarding.OnboardingScreen
+import com.mindurset.app.ui.profile.CounsellorSummaryRoute
 import com.mindurset.app.ui.profile.ProfileEditScreen
 import com.mindurset.app.ui.profile.ProfileScreen
 import com.mindurset.app.ui.profile.SettingsScreen
@@ -381,11 +382,15 @@ fun MindUrSetNavigation(
                         onEditProfile = { navController.navigate(Routes.PROFILE_EDIT) },
                         onSettings = { navController.navigate(Routes.SETTINGS) },
                         onDataConsent = { navController.navigate(Routes.DATA_CONSENT) },
+                        onCounsellorSummary = { navController.navigate(Routes.COUNSELLOR_SUMMARY) },
                         onLogout = {
                             navController.navigate(Routes.LOGIN) { popUpTo(0) { inclusive = true } }
                         },
                         onOpenDrawer = openDrawer,
                     )
+                }
+                composable(Routes.COUNSELLOR_SUMMARY) {
+                    CounsellorSummaryRoute(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.PROFILE_EDIT) {
                     ProfileEditScreen(
