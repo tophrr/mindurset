@@ -6,8 +6,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -17,6 +18,16 @@ import org.junit.rules.TemporaryFolder
 class DataStorePreferencesTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
+
+    /**
+     * DataStore keeps a process-wide set of active files, and cancelling a scope releases its
+     * entry asynchronously. Creating the next store before that happens throws, which is how this
+     * test failed once on a loaded CI runner and never on a laptop. Joining the job closes the
+     * window instead of hoping the scheduler is fast.
+     */
+    private suspend fun closeStore(scope: CoroutineScope) {
+        scope.coroutineContext.job.cancelAndJoin()
+    }
 
     @Test
     fun `language defaults to system when unset`() = runTest {
@@ -28,7 +39,7 @@ class DataStorePreferencesTest {
 
             assertEquals("system", prefs.language.first())
         } finally {
-            scope.cancel()
+            closeStore(scope)
         }
     }
 
@@ -43,7 +54,7 @@ class DataStorePreferencesTest {
             prefs1.setLanguage("id")
             assertEquals("id", prefs1.language.first())
         } finally {
-            scope1.cancel()
+            closeStore(scope1)
         }
 
         val scope2 = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -55,7 +66,7 @@ class DataStorePreferencesTest {
             prefs2.setLanguage("en")
             assertEquals("en", prefs2.language.first())
         } finally {
-            scope2.cancel()
+            closeStore(scope2)
         }
 
         val scope3 = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -67,7 +78,7 @@ class DataStorePreferencesTest {
             prefs3.setLanguage("system")
             assertEquals("system", prefs3.language.first())
         } finally {
-            scope3.cancel()
+            closeStore(scope3)
         }
     }
 
@@ -85,7 +96,7 @@ class DataStorePreferencesTest {
             ds.edit { it[stringPreferencesKey("language")] = "xx-YY" }
             assertEquals("system", prefs.language.first())
         } finally {
-            scope.cancel()
+            closeStore(scope)
         }
     }
 }
