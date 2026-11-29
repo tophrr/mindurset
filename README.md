@@ -147,8 +147,8 @@ wonder why a button does nothing.
 
 ## Team
 
-Mind-Ur-Set was built by four people, with the artwork contributed by a fifth. Roles follow what each
-person actually shipped, not a title list.
+Mind-Ur-Set was built by four people in code, with the product design and the interface prototype
+contributed by a fifth. Roles follow what each person actually shipped, not a title list.
 
 | Person             | Handle        | What they own                                                                                     |
 | ------------------ | ------------- | ------------------------------------------------------------------------------------------------- |
@@ -156,7 +156,7 @@ person actually shipped, not a title list.
 | Tora Alvaro        | `@toraaxlv`   | The Worker: the typed contract stub, real generation behind it, and the corpus. Also the Companion modes on the client and the crisis-card split |
 | Christian Oroh     | `@repyh`      | Safety and Companion work on the client: the reply path with its offline fallback, the offline exercise library, the consent gate split and Today's Action |
 | Evan               | `@VANTER25`   | Testing and evidence: the test plan, the safety suite, the Device matrix and the instrumented Room tests |
-| Nabeel             |               | Design. The launcher icon and the illustrations. No GitHub account, work delivered as files   |
+| Nabeel             |               | Product design and ideation, and the UI and UX: the interface prototype in Figma, the product concept, the launcher icon and the illustrations. No GitHub account, work delivered as files |
 
 Commit history is the source for this table. Two of the earlier commits are authored under a second git
 name for the same person, so a per-name count understates the contribution.
