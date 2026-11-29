@@ -88,7 +88,39 @@ still returns `offline-fallback`.
 | `src/guardrails.ts` | Local risk floor, medication/diagnosis/self-harm output checks, crisis and signpost copy |
 | `src/model.ts` | `ModelClient` boundary: Workers AI client plus the deterministic local adapter |
 | `src/pipeline.ts` | Orchestration, normalisation into the frozen shape, fallback |
-| `src/index.ts` | The four HTTP endpoints |
+| `src/mirror.ts` | Single D1 mirror access path: Firebase ID token verification, validation, upsert |
+| `src/index.ts` | HTTP routing for health, generation, and mirror endpoints |
+
+## D1 mirror
+
+`POST /v1/mirror/summary` and `PUT /v1/mirror/backup` share one access module (`src/mirror.ts`)
+backed by the `MIRROR` D1 binding (`mindurset-mirror`, `migrations/0001_mirror.sql`). Generation
+routes (`/v1/reframe`, `/v1/reframe/stream`, `/v1/chat`, `/v1/summarise`) do not receive the `MIRROR`
+binding and continue serving even if D1 is unavailable.
+
+Both mirror routes verify a Firebase ID token (RS256 via Google's JWKS endpoint, `aud` and `iss`
+bound to `FIREBASE_PROJECT_ID`, `exp` checked, `sub` hashed to an opaque 64-char SHA-256 `user_key`).
+The backup ciphertext cannot be read by anyone holding the database, only by a client that has the
+passphrase.
+
+### Inspecting the mirror without reading user data
+
+Use aggregate queries over `summary_mirror` and `backup_mirror` (never select `ciphertext` or scan
+rows for individual keys):
+
+```bash
+cd worker
+
+# Summary mirror: row counts, distinct opaque keys, last write time
+npx wrangler d1 execute mindurset-mirror --local --command \
+  "SELECT COUNT(*) AS summary_rows, COUNT(DISTINCT user_key) AS distinct_users, MAX(written_at) AS last_written_at FROM summary_mirror;"
+
+# Backup mirror: row counts, distinct opaque keys, byte totals, last write time
+npx wrangler d1 execute mindurset-mirror --local --command \
+  "SELECT COUNT(*) AS backup_rows, COUNT(DISTINCT user_key) AS distinct_users, COALESCE(SUM(byte_size), 0) AS total_bytes, MAX(written_at) AS last_written_at FROM backup_mirror;"
+```
+
+Replace `--local` with `--remote` once migrations have been applied to the remote database.
 
 Source ids have the form `<topic>#<section>`, for example `stress#exam-pressure`. The corpus version
 is in `src/corpus/version.json`; the prompt version is `PROMPT_VERSION` in `src/prompts.ts`.
@@ -150,7 +182,9 @@ existing fields; if it cannot fit, the request falls back rather than inventing 
 
 ## What it deliberately does not do
 
-- No persistence. Nothing is stored between requests.
+- No persistence on generation routes. Nothing sent to `/v1/reframe`, `/v1/chat`, or `/v1/summarise`
+  is stored between requests. Mirror persistence is isolated to `/v1/mirror/*`, where `summary_mirror`
+  has no free-text columns and `backup_mirror` holds only client-encrypted ciphertext blobs.
 - No user accounts or analytics. Rate limiting is the platform binding (`[[ratelimits]]` in
   `wrangler.toml`, 30 requests per minute per key), keyed on an `x-user-id` header when the client
   sends one and on the edge client address until then. It exists to stop a runaway client, not to
