@@ -3,6 +3,7 @@
   "$id": "https://mindurset.app/contract/generation-v1.schema.json",
   "title": "Generation response v1",
   "description": "Frozen contract for a reframe or chat response. The Android client and the Cloudflare Worker both read this file; changing it is a v2.",
+  "$comment": "POST /v1/reframe/stream wraps delivery in an NDJSON envelope (ack, sources, delta, done); the final done event carries this exact v1 response object under `response`.",
   "type": "object",
   "additionalProperties": false,
   "required": [
