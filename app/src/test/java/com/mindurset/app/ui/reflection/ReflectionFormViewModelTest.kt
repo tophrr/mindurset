@@ -1,5 +1,8 @@
 package com.mindurset.app.ui.reflection
 
+import com.mindurset.app.data.local.JournalDraft
+import com.mindurset.app.data.local.JournalDraftStore
+import com.mindurset.app.data.local.isDraftExpired
 import com.mindurset.app.domain.model.JournalEntry
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.domain.model.SafetyEvent
@@ -10,13 +13,18 @@ import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.safety.AsqFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -128,14 +136,266 @@ class ReflectionFormViewModelTest {
         assertEquals(0, onSavedCalls)
     }
 
-    private fun viewModel(): ReflectionFormViewModel = ReflectionFormViewModel(
-        entryId = null,
+    private fun viewModel(
+        entryId: String? = null,
+        draftStore: JournalDraftStore = FakeJournalDraftStore(),
+        clock: () -> Long = { 1_700_000_000_000 },
+        externalScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+    ): ReflectionFormViewModel = ReflectionFormViewModel(
+        entryId = entryId,
         journalRepository = RecordingJournal(stored),
         sessionStore = FixedSessionStore(SessionInfo(userId = "u1", email = "guest@local")),
         safetyRepository = safety,
-        clock = { 1_700_000_000_000 },
-        externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+        draftStore = draftStore,
+        clock = clock,
+        externalScope = externalScope,
     )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `unsaved journal text survives process kill and restores on reopen`() = runTest {
+        val now = 1_700_000_000_000L
+        val draftStore = FakeJournalDraftStore()
+        val first = viewModel(
+            draftStore = draftStore,
+            clock = { now },
+            externalScope = backgroundScope,
+        )
+        runCurrent()
+
+        first.onChallengeChange("rough afternoon")
+        first.onReframeChange("stepped back to breathe")
+        first.onGratitudeChange("tea with a friend")
+        advanceTimeBy(ReflectionFormViewModel.DRAFT_DEBOUNCE_MILLIS)
+        runCurrent()
+
+        // Simulate process death by constructing a fresh ViewModel against the same draft store.
+        val reopened = viewModel(
+            draftStore = draftStore,
+            clock = { now + 5_000L },
+            externalScope = backgroundScope,
+        )
+        runCurrent()
+
+        assertEquals("rough afternoon", reopened.challenge)
+        assertEquals("stepped back to breathe", reopened.reframe)
+        assertEquals("tea with a friend", reopened.gratitude)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `draft writes are debounced for 300ms across challenge reframe and gratitude edits`() = runTest {
+        val now = 1_700_000_000_000L
+        val draftStore = FakeJournalDraftStore()
+        val vm = viewModel(
+            draftStore = draftStore,
+            clock = { now },
+            externalScope = backgroundScope,
+        )
+        runCurrent()
+
+        vm.onChallengeChange("challenge text")
+        advanceTimeBy(150)
+        vm.onReframeChange("reframe text")
+        advanceTimeBy(150)
+        vm.onGratitudeChange("gratitude text")
+        advanceTimeBy(299)
+        runCurrent()
+
+        assertEquals(0, draftStore.saveCalls)
+
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertEquals(1, draftStore.saveCalls)
+        assertEquals(
+            JournalDraft(
+                entryId = null,
+                challenge = "challenge text",
+                reframe = "reframe text",
+                gratitude = "gratitude text",
+                updatedAtMillis = now,
+            ),
+            draftStore.storedFor(null),
+        )
+    }
+
+    @Test
+    fun `a draft keyed to an entry id is not restored when the form opens for a new entry`() = runTest {
+        val now = 1_700_000_000_000L
+        val draftStore = FakeJournalDraftStore(
+            JournalDraft(
+                entryId = "entry-1",
+                challenge = "edit in progress",
+                reframe = "edited reframe",
+                gratitude = "edited gratitude",
+                updatedAtMillis = now - 60_000L,
+            ),
+        )
+
+        val vm = viewModel(
+            entryId = null,
+            draftStore = draftStore,
+            clock = { now },
+            externalScope = backgroundScope,
+        )
+        runCurrent()
+
+        assertEquals("", vm.challenge)
+        assertEquals("", vm.reframe)
+        assertEquals("", vm.gratitude)
+        assertTrue(draftStore.storedFor("entry-1") != null)
+    }
+
+    @Test
+    fun `editing an existing entry restores its keyed draft instead of saved text`() = runTest {
+        val now = 1_700_000_000_000L
+        stored += JournalEntry(
+            id = "entry-1",
+            userId = "u1",
+            challenge = "saved challenge",
+            reframe = "saved reframe",
+            gratitude = "saved gratitude",
+            createdAt = now - 100_000L,
+            updatedAt = now - 100_000L,
+        )
+        val draftStore = FakeJournalDraftStore(
+            JournalDraft(
+                entryId = "entry-1",
+                challenge = "unsaved edit",
+                reframe = "saved reframe",
+                gratitude = "more gratitude",
+                updatedAtMillis = now - 10_000L,
+            ),
+        )
+
+        val vm = viewModel(
+            entryId = "entry-1",
+            draftStore = draftStore,
+            clock = { now },
+            externalScope = backgroundScope,
+        )
+        runCurrent()
+
+        assertFalse(vm.isLoading)
+        assertFalse(vm.notFound)
+        assertEquals("unsaved edit", vm.challenge)
+        assertEquals("saved reframe", vm.reframe)
+        assertEquals("more gratitude", vm.gratitude)
+    }
+
+    @Test
+    fun `draft for an entry that no longer exists is dropped on read`() = runTest {
+        val now = 1_700_000_000_000L
+        val draftStore = FakeJournalDraftStore(
+            JournalDraft(
+                entryId = "deleted-entry",
+                challenge = "orphan draft",
+                updatedAtMillis = now - 10_000L,
+            ),
+        )
+
+        val vm = viewModel(
+            entryId = "deleted-entry",
+            draftStore = draftStore,
+            clock = { now },
+            externalScope = backgroundScope,
+        )
+        runCurrent()
+
+        assertFalse(vm.isLoading)
+        assertTrue(vm.notFound)
+        assertEquals("", vm.challenge)
+        assertNull(draftStore.storedFor("deleted-entry"))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `saving cancels pending draft write and clears draft so reopen does not resurrect it`() = runTest {
+        val now = 1_700_000_000_000L
+        val draftStore = FakeJournalDraftStore()
+        val vm = viewModel(
+            draftStore = draftStore,
+            clock = { now },
+            externalScope = backgroundScope,
+        )
+        runCurrent()
+
+        vm.onChallengeChange("finished challenge")
+        vm.onReframeChange("finished reframe")
+        vm.save { onSavedCalls++ }
+        advanceTimeBy(500)
+        runCurrent()
+
+        assertEquals(1, stored.size)
+        assertEquals(1, onSavedCalls)
+        assertNull(draftStore.storedFor(null))
+        assertEquals(0, draftStore.saveCalls)
+
+        val reopened = viewModel(
+            draftStore = draftStore,
+            clock = { now },
+            externalScope = backgroundScope,
+        )
+        runCurrent()
+        assertEquals("", reopened.challenge)
+        assertEquals("", reopened.reframe)
+        assertEquals("", reopened.gratitude)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `saving through negative ASQ clears the draft`() = runTest {
+        val now = 1_700_000_000_000L
+        val draftStore = FakeJournalDraftStore()
+        val vm = viewModel(
+            draftStore = draftStore,
+            clock = { now },
+            externalScope = backgroundScope,
+        )
+        runCurrent()
+
+        vm.onChallengeChange("there is no reason to live")
+        advanceTimeBy(ReflectionFormViewModel.DRAFT_DEBOUNCE_MILLIS)
+        runCurrent()
+        assertTrue(draftStore.storedFor(null) != null)
+
+        vm.save { onSavedCalls++ }
+        runCurrent()
+        assertTrue("draft stays until ASQ completes", draftStore.storedFor(null) != null)
+
+        repeat(4) { vm.answerAsq(yes = false) }
+        runCurrent()
+        assertEquals(1, stored.size)
+        assertEquals(1, onSavedCalls)
+        assertNull(draftStore.storedFor(null))
+    }
+
+    @Test
+    fun `expired draft is ignored on init`() = runTest {
+        val now = 1_700_000_000_000L
+        val draftStore = FakeJournalDraftStore(
+            JournalDraft(
+                entryId = null,
+                challenge = "stale reflection",
+                reframe = "stale reframe",
+                gratitude = "stale gratitude",
+                updatedAtMillis = now - JournalDraft.MAX_AGE_MILLIS - 1L,
+            ),
+        )
+
+        val vm = viewModel(
+            draftStore = draftStore,
+            clock = { now },
+            externalScope = backgroundScope,
+        )
+        runCurrent()
+
+        assertEquals("", vm.challenge)
+        assertEquals("", vm.reframe)
+        assertEquals("", vm.gratitude)
+        assertNull(draftStore.storedFor(null))
+    }
 }
 
 private class RecordingJournal(private val rows: MutableList<JournalEntry>) : JournalRepository {
@@ -175,5 +435,33 @@ private class FixedSessionStore(initial: SessionInfo?) : SessionStore {
 
     override suspend fun signOut() {
         state.value = null
+    }
+}
+
+private class FakeJournalDraftStore(vararg initial: JournalDraft) : JournalDraftStore {
+    private val stored = mutableMapOf<String?, JournalDraft>().apply {
+        initial.forEach { put(it.entryId, it) }
+    }
+    var saveCalls = 0
+        private set
+
+    fun storedFor(entryId: String?): JournalDraft? = stored[entryId]
+
+    override suspend fun load(entryId: String?, nowMillis: Long): JournalDraft? {
+        val current = stored[entryId] ?: return null
+        if (isDraftExpired(current.updatedAtMillis, nowMillis)) {
+            stored.remove(entryId)
+            return null
+        }
+        return current
+    }
+
+    override suspend fun save(draft: JournalDraft) {
+        saveCalls++
+        stored[draft.entryId] = draft
+    }
+
+    override suspend fun clear(entryId: String?) {
+        stored.remove(entryId)
     }
 }

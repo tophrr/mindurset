@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindurset.app.data.local.JournalDraft
+import com.mindurset.app.data.local.JournalDraftStore
 import com.mindurset.app.domain.model.JournalEntry
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.domain.model.SafetyEvent
@@ -14,6 +16,7 @@ import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.usecase.ValidateReflection
 import com.mindurset.app.safety.AsqFlow
 import com.mindurset.app.safety.RiskScreening
+import com.mindurset.app.ui.common.DraftDebouncer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -30,10 +33,12 @@ class ReflectionFormViewModel(
     private val journalRepository: JournalRepository,
     private val sessionStore: SessionStore,
     private val safetyRepository: SafetyRepository,
+    private val draftStore: JournalDraftStore,
     private val clock: () -> Long = System::currentTimeMillis,
     externalScope: CoroutineScope? = null,
 ) : ViewModel() {
     private val scope: CoroutineScope = externalScope ?: viewModelScope
+    private val draftDebouncer = DraftDebouncer(scope, DRAFT_DEBOUNCE_MILLIS)
     val isEdit: Boolean = entryId != null
 
     var crisisLevel by mutableStateOf<RiskLevel?>(null)
@@ -86,7 +91,22 @@ class ReflectionFormViewModel(
     }
 
     init {
-        if (entryId != null) load(entryId)
+        if (entryId != null) {
+            load(entryId)
+        } else {
+            restoreNewEntryDraft()
+        }
+    }
+
+    private fun restoreNewEntryDraft() {
+        scope.launch {
+            val draft = draftStore.load(entryId = null, nowMillis = clock())
+            if (draft != null && draftDebouncer.canRestore()) {
+                challenge = draft.challenge
+                reframe = draft.reframe
+                gratitude = draft.gratitude
+            }
+        }
     }
 
     private fun load(id: String) {
@@ -94,29 +114,70 @@ class ReflectionFormViewModel(
             val entry = journalRepository.observeById(id).first()
             if (entry == null) {
                 notFound = true
+                draftStore.clear(id)
             } else {
                 original = entry
-                challenge = entry.challenge
-                reframe = entry.reframe
-                gratitude = entry.gratitude
+                val draft = draftStore.load(entryId = id, nowMillis = clock())
+                if (draftDebouncer.canRestore()) {
+                    if (draft != null) {
+                        challenge = draft.challenge
+                        reframe = draft.reframe
+                        gratitude = draft.gratitude
+                    } else {
+                        challenge = entry.challenge
+                        reframe = entry.reframe
+                        gratitude = entry.gratitude
+                    }
+                }
             }
             isLoading = false
         }
     }
 
     fun onChallengeChange(value: String) {
-        challenge = value
         challengeTouched = true
+        if (challenge == value) return
+        challenge = value
+        onDraftChanged()
     }
 
     fun onReframeChange(value: String) {
-        reframe = value
         reframeTouched = true
+        if (reframe == value) return
+        reframe = value
+        onDraftChanged()
     }
 
     fun onGratitudeChange(value: String) {
-        gratitude = value
         gratitudeTouched = true
+        if (gratitude == value) return
+        gratitude = value
+        onDraftChanged()
+    }
+
+    private fun onDraftChanged() {
+        draftDebouncer.schedule {
+            val matchesOriginal =
+                original?.let { it.challenge == challenge && it.reframe == reframe && it.gratitude == gratitude }
+                    ?: (challenge.isEmpty() && reframe.isEmpty() && gratitude.isEmpty())
+            if (matchesOriginal) {
+                draftStore.clear(entryId)
+            } else {
+                draftStore.save(
+                    JournalDraft(
+                        entryId = entryId,
+                        challenge = challenge,
+                        reframe = reframe,
+                        gratitude = gratitude,
+                        updatedAtMillis = clock(),
+                    ),
+                )
+            }
+        }
+    }
+
+    private suspend fun clearDraft() {
+        draftDebouncer.clear { draftStore.clear(entryId) }
     }
 
     /** Inserts (new UUID) or updates the row, then calls [onSaved]. */
@@ -176,6 +237,7 @@ class ReflectionFormViewModel(
                 return@launch
             }
             journalRepository.upsert(entry)
+            clearDraft()
             isSaving = false
             onSaved()
         }
@@ -222,6 +284,7 @@ class ReflectionFormViewModel(
                 return@launch
             }
             journalRepository.upsert(held.entry)
+            clearDraft()
             isSaving = false
             held.onSaved()
         }
@@ -236,8 +299,9 @@ class ReflectionFormViewModel(
     /** The entry and the callback that the ASQ step holds while it asks its questions. */
     private data class PendingEntry(val entry: JournalEntry, val thirdParty: Boolean = false, val onSaved: () -> Unit)
 
-    private companion object {
-        const val TRIGGER_JOURNAL_ENTRY = "journal_entry"
-        const val TRIGGER_ASQ_POSITIVE = "asq_positive"
+    companion object {
+        const val DRAFT_DEBOUNCE_MILLIS = DraftDebouncer.DEFAULT_DEBOUNCE_MILLIS
+        private const val TRIGGER_JOURNAL_ENTRY = "journal_entry"
+        private const val TRIGGER_ASQ_POSITIVE = "asq_positive"
     }
 }

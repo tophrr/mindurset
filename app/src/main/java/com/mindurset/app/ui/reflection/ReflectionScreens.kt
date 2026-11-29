@@ -401,10 +401,11 @@ fun ReflectionFormScreen(
     val container = LocalAppContainer.current
     val viewModel: ReflectionFormViewModel = viewModel {
         ReflectionFormViewModel(
-            entryId,
-            container.journalRepository,
-            container.sessionStore,
-            container.safetyRepository,
+            entryId = entryId,
+            journalRepository = container.journalRepository,
+            sessionStore = container.sessionStore,
+            safetyRepository = container.safetyRepository,
+            draftStore = container.journalDraftStore,
         )
     }
 
