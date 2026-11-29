@@ -50,4 +50,4 @@ migrations_dir = "migrations"
 # ID tokens sent to /v1/mirror/*. Set in [vars] once the Firebase project is
 # provisioned; leaving it unset fails mirror auth closed.
 # [vars]
-# FIREBASE_PROJECT_ID = ""
+FIREBASE_PROJECT_ID = "mindurset"
