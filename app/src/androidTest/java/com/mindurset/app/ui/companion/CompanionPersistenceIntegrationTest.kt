@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
@@ -68,7 +68,7 @@ class CompanionPersistenceIntegrationTest {
         .build()
 
     @Test
-    fun groundedReplyPersistsBothSourceIdsAndResumesAfterDatabaseReopen() = runTest {
+    fun groundedReplyPersistsBothSourceIdsAndResumesAfterDatabaseReopen() = runBlocking {
         val db1 = openDb().also { openDatabase = it }
         val sessions1 = SessionRepositoryImpl(db1.reframeSessionDao(), db1.sessionMessageDao())
         val safety1 = SafetyRepositoryImpl(db1.safetyEventDao())
