@@ -27,5 +27,25 @@ class IsQuietHourTest {
     fun `rejects an hour that does not exist`() {
         assertThrows(IllegalArgumentException::class.java) { IsQuietHour.isQuiet(24) }
         assertThrows(IllegalArgumentException::class.java) { IsQuietHour.isQuiet(-1) }
+        assertThrows(IllegalArgumentException::class.java) { IsQuietHour.isQuiet(12, startHour = 24, endHour = 7) }
+        assertThrows(IllegalArgumentException::class.java) { IsQuietHour.isQuiet(12, startHour = 22, endHour = -1) }
+    }
+
+    @Test
+    fun `supports editable overnight and daytime quiet windows`() {
+        // Overnight 21:00 -> 08:00
+        assertFalse(IsQuietHour.isQuiet(20, startHour = 21, endHour = 8))
+        assertTrue(IsQuietHour.isQuiet(21, startHour = 21, endHour = 8))
+        assertTrue(IsQuietHour.isQuiet(7, startHour = 21, endHour = 8))
+        assertFalse(IsQuietHour.isQuiet(8, startHour = 21, endHour = 8))
+
+        // Same-day 13:00 -> 15:00
+        assertFalse(IsQuietHour.isQuiet(12, startHour = 13, endHour = 15))
+        assertTrue(IsQuietHour.isQuiet(13, startHour = 13, endHour = 15))
+        assertTrue(IsQuietHour.isQuiet(14, startHour = 13, endHour = 15))
+        assertFalse(IsQuietHour.isQuiet(15, startHour = 13, endHour = 15))
+
+        // Equal start and end disables quiet window
+        assertFalse(IsQuietHour.isQuiet(22, startHour = 22, endHour = 22))
     }
 }
