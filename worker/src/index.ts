@@ -11,9 +11,10 @@
 // guardrail rejections return a contract-valid 200 with
 // model_version "guardrail-signpost-v1".
 
-import { health, runGeneration, type Env, type GenerationKind } from "./pipeline";
+import { health, runGeneration, runReframeStream, type Env, type GenerationKind } from "./pipeline";
 
 export type { GenerationResponse } from "./contract";
+export type { StreamEvent, StreamSource } from "./stream";
 
 function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -56,8 +57,9 @@ export default {
         : json({ error: "method_not_allowed" }, 405);
     }
 
-    const kind = generationKind(pathname);
-    if (kind !== null) {
+    const isStreamReframe = pathname === "/v1/reframe/stream";
+    const kind = isStreamReframe ? null : generationKind(pathname);
+    if (isStreamReframe || kind !== null) {
       if (method !== "POST") {
         return json({ error: "method_not_allowed" }, 405);
       }
@@ -75,6 +77,16 @@ export default {
         body = await request.json();
       } catch {
         return json({ error: "invalid_json" }, 400);
+      }
+
+      if (isStreamReframe || kind === null) {
+        return new Response(runReframeStream(body, env), {
+          status: 200,
+          headers: {
+            "content-type": "application/x-ndjson",
+            "cache-control": "no-store",
+          },
+        });
       }
 
       return json(await runGeneration(kind, body, env));
