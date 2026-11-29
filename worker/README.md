@@ -157,4 +157,6 @@ existing fields; if it cannot fit, the request falls back rather than inventing 
   police a shared network; it is per Cloudflare location and approximate.
 - No risk classification beyond the local floor and the model's own report. The Android client's
   `LocalRiskFloor` remains the first line and never lowers its level.
-- No streaming. The response is one JSON object.
+- No raw token streaming from the model. `POST /v1/reframe`, `/v1/chat`, and `/v1/summarise`
+  return one JSON object; `POST /v1/reframe/stream` emits NDJSON (`ack`, `sources`, validated
+  `delta` sentences, and `done` carrying the same v1 response object).

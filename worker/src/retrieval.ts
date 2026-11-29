@@ -191,3 +191,8 @@ export async function retrieveSemantic(
 export function sourceIds(excerpts: Excerpt[]): string[] {
   return excerpts.map((excerpt) => excerpt.sourceId);
 }
+
+export function excerptsForIds(ids: string[]): Excerpt[] {
+  const byId = new Map(CORPUS.map((excerpt) => [excerpt.sourceId, excerpt]));
+  return ids.map((id) => byId.get(id)).filter((excerpt): excerpt is Excerpt => excerpt !== undefined);
+}

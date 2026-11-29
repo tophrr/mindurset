@@ -26,7 +26,8 @@ import {
   type ModelClient,
 } from "./model";
 import { PROMPT_VERSION, readContext, readMode, type Mode } from "./prompts";
-import { retrieveSemantic, type Excerpt } from "./retrieval";
+import { excerptsForIds, retrieveSemantic, type Excerpt } from "./retrieval";
+import { ackMessage, splitSentences, type StreamEvent } from "./stream";
 
 export const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 export const OFFLINE_MODEL_VERSION = "offline-fallback";
@@ -323,10 +324,11 @@ function selectModelClient(env: Env): ModelClient | null {
   return workersAiClient(ai, env.MODEL_ID?.trim() || MODEL_ID);
 }
 
-export async function runGeneration(
+async function executeGeneration(
   kind: GenerationKind,
   body: unknown,
-  env: Env = {},
+  env: Env,
+  onSources?: (excerpts: Excerpt[]) => void,
 ): Promise<GenerationResponse> {
   const mode = readMode(body);
   const context = kind === "summarise" ? undefined : readContext(body);
@@ -336,17 +338,25 @@ export async function runGeneration(
     const userText = readUserText(kind, body);
     floor = assessInputRisk(userText);
 
-    if (floor.level === "L3") return crisisResponse(detectLanguage(userText));
+    if (floor.level === "L3") {
+      const response = crisisResponse(detectLanguage(userText));
+      onSources?.(excerptsForIds(response.source_ids));
+      return response;
+    }
     if (userText.length === 0) {
       logPipelineEvent({ stage: "input", reason: "empty" });
+      onSources?.([]);
       return fallback(kind, floor);
     }
 
     const excerpts = await retrieveSemantic(env, userText, 3);
     if (excerpts.length === 0) {
       logPipelineEvent({ stage: "retrieve", reason: "no-excerpts" });
+      onSources?.([]);
       return fallback(kind, floor);
     }
+
+    onSources?.(excerpts);
 
     const client = selectModelClient(env);
     if (!client) {
@@ -408,6 +418,90 @@ export async function runGeneration(
     return fallback(kind, floor);
   } catch {
     logPipelineEvent({ stage: "error", reason: "exception" });
+    onSources?.([]);
     return fallback(kind, floor);
   }
+}
+
+export async function runGeneration(
+  kind: GenerationKind,
+  body: unknown,
+  env: Env = {},
+): Promise<GenerationResponse> {
+  return executeGeneration(kind, body, env);
+}
+
+/**
+ * Stream a reframe over NDJSON without ever exposing raw model tokens:
+ * 1) immediate authored `ack` in the user's language,
+ * 2) `sources` as soon as retrieval finishes,
+ * 3) `delta` sentence chunks only after normaliseDraft + inspectOutput pass,
+ * 4) `done` carrying the validated v1 response object.
+ */
+export function runReframeStream(body: unknown, env: Env = {}): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  let closed = false;
+
+  const emit = (
+    controller: ReadableStreamDefaultController<Uint8Array>,
+    event: StreamEvent,
+  ): void => {
+    if (closed) return;
+    try {
+      controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+    } catch {
+      closed = true;
+    }
+  };
+
+  return new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const userText = readUserText("reframe", body);
+      const language = detectLanguage(userText);
+
+      emit(controller, {
+        type: "ack",
+        language,
+        message: ackMessage(language),
+      });
+
+      let sourcesEmitted = false;
+      const onSources = (excerpts: Excerpt[]): void => {
+        if (sourcesEmitted) return;
+        sourcesEmitted = true;
+        emit(controller, {
+          type: "sources",
+          sources: excerpts.map((excerpt) => ({
+            source_id: excerpt.sourceId,
+            topic: excerpt.topic,
+            title: excerpt.heading,
+          })),
+        });
+      };
+
+      try {
+        const response = await executeGeneration("reframe", body, env, onSources);
+        if (!sourcesEmitted) onSources([]);
+
+        const chunks = splitSentences(response.message);
+        chunks.forEach((text, index) => {
+          emit(controller, { type: "delta", index, text });
+        });
+
+        emit(controller, { type: "done", response });
+      } finally {
+        if (!closed) {
+          closed = true;
+          try {
+            controller.close();
+          } catch {
+            // Stream already closed or cancelled by consumer.
+          }
+        }
+      }
+    },
+    cancel() {
+      closed = true;
+    },
+  });
 }
