@@ -58,11 +58,37 @@ class ExportLocalDataTest {
             ),
             sessions = listOf(
                 ReframeSession("s-1", "u1", "ci-1", 3, "completed", "v1.0.0", "model-a", 300L, 400L),
+                ReframeSession(
+                    id = "s-2",
+                    userId = "u1",
+                    checkInId = null,
+                    currentStep = 2,
+                    status = ReframeSession.STATUS_ACTIVE,
+                    promptVersion = "v1.0.0",
+                    modelVersion = "model-a",
+                    startedAt = 450L,
+                    completedAt = null,
+                    kind = ReframeSession.KIND_COMPANION,
+                ),
             ),
             messages = mapOf(
                 "s-1" to listOf(
                     SessionMessage("m-2", "s-1", "evidence", "I passed before", 1, 320L),
                     SessionMessage("m-1", "s-1", "thought", "I will fail", 0, 310L),
+                ),
+                "s-2" to listOf(
+                    SessionMessage("m-3", "s-2", "user", "A busy day", 0, 450L),
+                    SessionMessage(
+                        id = "m-4",
+                        sessionId = "s-2",
+                        role = "assistant",
+                        content = "Take one small pause.",
+                        sequence = 1,
+                        createdAt = 460L,
+                        promptVersion = "v1.0.0",
+                        modelVersion = "model-a",
+                        sourceIds = listOf("who-stress-01#p3", "cbt-thought-record#s2"),
+                    ),
                 ),
             ),
             journals = listOf(
@@ -106,11 +132,21 @@ class ExportLocalDataTest {
         assertEquals("ci-2", checkIns.getJSONObject(1).getString("id"))
 
         val sessions = parsed.getJSONArray("reframeSessions")
-        assertEquals(1, sessions.length())
+        assertEquals(2, sessions.length())
         val messages = sessions.getJSONObject(0).getJSONArray("messages")
         assertEquals(
             listOf("m-1", "m-2"),
             listOf(messages.getJSONObject(0).getString("id"), messages.getJSONObject(1).getString("id")),
+        )
+        assertEquals(0, messages.getJSONObject(0).getJSONArray("sourceIds").length())
+
+        val companionMessages = sessions.getJSONObject(1).getJSONArray("messages")
+        assertEquals(2, companionMessages.length())
+        assertEquals(0, companionMessages.getJSONObject(0).getJSONArray("sourceIds").length())
+        val assistantSources = companionMessages.getJSONObject(1).getJSONArray("sourceIds")
+        assertEquals(
+            listOf("who-stress-01#p3", "cbt-thought-record#s2"),
+            (0 until assistantSources.length()).map { assistantSources.getString(it) },
         )
 
         assertEquals(1, parsed.getJSONArray("journalEntries").length())

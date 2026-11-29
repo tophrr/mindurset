@@ -83,11 +83,21 @@ interface ReframeSessionDao {
     @Query("SELECT * FROM reframe_session WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): ReframeSessionEntity?
 
-    @Query("SELECT * FROM reframe_session WHERE userId = :userId AND status = 'active' ORDER BY updatedAt DESC LIMIT 1")
+    @Query(
+        "SELECT * FROM reframe_session WHERE userId = :userId AND kind = 'reframe' AND status = 'active' " +
+            "ORDER BY updatedAt DESC LIMIT 1",
+    )
     suspend fun findActive(userId: String): ReframeSessionEntity?
 
     @Query(
-        "SELECT * FROM reframe_session WHERE userId = :userId AND status = 'completed' ORDER BY completedAt DESC LIMIT 1",
+        "SELECT * FROM reframe_session WHERE userId = :userId AND kind = 'companion' AND status = 'active' " +
+            "ORDER BY updatedAt DESC, startedAt DESC LIMIT 1",
+    )
+    suspend fun findActiveCompanion(userId: String): ReframeSessionEntity?
+
+    @Query(
+        "SELECT * FROM reframe_session WHERE userId = :userId AND kind = 'reframe' AND status = 'completed' " +
+            "ORDER BY completedAt DESC LIMIT 1",
     )
     suspend fun latestCompleted(userId: String): ReframeSessionEntity?
 
@@ -97,7 +107,10 @@ interface ReframeSessionDao {
     @Query("SELECT * FROM reframe_session WHERE userId = :userId ORDER BY startedAt ASC, id ASC")
     suspend fun allForUser(userId: String): List<ReframeSessionEntity>
 
-    @Query("SELECT * FROM reframe_session WHERE userId = :userId AND status = 'completed' AND completedAt >= :since")
+    @Query(
+        "SELECT * FROM reframe_session WHERE userId = :userId AND kind = 'reframe' AND status = 'completed' " +
+            "AND completedAt >= :since",
+    )
     fun observeCompletedSince(userId: String, since: Long): Flow<List<ReframeSessionEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -115,7 +128,7 @@ interface SessionMessageDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(messages: List<SessionMessageEntity>)
 
-    @Query("SELECT * FROM session_message WHERE sessionId = :sessionId ORDER BY sequence ASC")
+    @Query("SELECT * FROM session_message WHERE sessionId = :sessionId ORDER BY sequence ASC, createdAt ASC")
     suspend fun bySession(sessionId: String): List<SessionMessageEntity>
 
     @Query("SELECT COUNT(*) FROM session_message WHERE sessionId = :sessionId")

@@ -102,3 +102,14 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         )
     }
 }
+
+/**
+ * Adds `kind` (`reframe` vs `companion`) to `reframe_session` and JSON-encoded `sourceIds` to
+ * `session_message` so Companion chats and grounded citations persist across restarts and export.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `reframe_session` ADD COLUMN `kind` TEXT NOT NULL DEFAULT 'reframe'")
+        db.execSQL("ALTER TABLE `session_message` ADD COLUMN `sourceIds` TEXT")
+    }
+}

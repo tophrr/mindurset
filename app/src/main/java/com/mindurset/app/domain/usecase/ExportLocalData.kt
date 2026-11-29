@@ -215,6 +215,7 @@ class ExportLocalData(
         "timestamp" to formatIsoUtc(message.createdAt),
         "promptVersion" to message.promptVersion,
         "modelVersion" to message.modelVersion,
+        "sourceIds" to message.sourceIds,
     )
 
     private fun encodeJournalEntry(entry: JournalEntry) = jsonObject(

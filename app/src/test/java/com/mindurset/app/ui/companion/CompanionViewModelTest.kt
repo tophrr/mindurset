@@ -5,14 +5,17 @@ import com.mindurset.app.data.remote.GenerationTransport
 import com.mindurset.app.data.repository.AssetOfflineExerciseLibrary
 import com.mindurset.app.domain.model.CheckIn
 import com.mindurset.app.domain.model.Emotion
+import com.mindurset.app.domain.model.ReframeSession
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.domain.model.SafetyEvent
 import com.mindurset.app.domain.model.SessionInfo
+import com.mindurset.app.domain.model.SessionMessage
 import com.mindurset.app.domain.repository.CheckInRepository
 import com.mindurset.app.domain.repository.MemoryContextProvider
 import com.mindurset.app.domain.repository.OfflineExerciseLibrary
 import com.mindurset.app.domain.repository.PreferencesStore
 import com.mindurset.app.domain.repository.SafetyRepository
+import com.mindurset.app.domain.repository.SessionRepository
 import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.repository.SessionSummaryScheduler
 import com.mindurset.app.safety.AsqFlow
@@ -453,6 +456,269 @@ class CompanionViewModelTest {
         assertEquals("Rumination", viewModel.uiState.value.lines.last().exercise?.title)
         assertEquals("en", viewModel.uiState.value.lines.last().exercise?.language)
         scope.cancel()
+    }
+
+    @Test
+    fun mapperOrdersBySequencePreservesSourceIdsAndComputesNextSequence() {
+        val stored = listOf(
+            SessionMessage(
+                id = "m2",
+                sessionId = "s1",
+                role = CompanionSessionMapper.ROLE_ASSISTANT,
+                content = "Grounded reply",
+                sequence = 1,
+                createdAt = 200L,
+                promptVersion = "v1.0.0",
+                modelVersion = "stub-v1",
+                sourceIds = listOf("who-stress-01#p3", "cbt-thought-record#s2"),
+            ),
+            SessionMessage(
+                id = "m-unknown",
+                sessionId = "s1",
+                role = "system",
+                content = "ignore me",
+                sequence = 99,
+                createdAt = 300L,
+            ),
+            SessionMessage(
+                id = "m1",
+                sessionId = "s1",
+                role = CompanionSessionMapper.ROLE_USER,
+                content = "A busy day",
+                sequence = 0,
+                createdAt = 100L,
+            ),
+        )
+
+        val lines = CompanionSessionMapper.toLines(stored)
+        assertEquals(2, lines.size)
+        assertEquals(CompanionLine(text = "A busy day", fromUser = true), lines[0])
+        assertEquals(
+            CompanionLine(
+                text = "Grounded reply",
+                fromUser = false,
+                sourceIds = listOf("who-stress-01#p3", "cbt-thought-record#s2"),
+            ),
+            lines[1],
+        )
+        assertEquals(0, CompanionSessionMapper.nextSequence(emptyList()))
+        assertEquals(100, CompanionSessionMapper.nextSequence(stored))
+    }
+
+    @Test
+    fun groundedExchangesPersistWithSequentialNumbersAndResumeAcrossViewModelRecreation() {
+        val sessions = FakeCompanionSessionRepository()
+        val transport = QueuedTransport(fixture, fixture)
+        val (vm1, _, scope1) = viewModelWithPersistence(transport, sessions)
+
+        vm1.send("First message")
+        vm1.send("Second message")
+
+        val active = sessions.sessions.single()
+        assertEquals(ReframeSession.KIND_COMPANION, active.kind)
+        assertEquals(ReframeSession.STATUS_ACTIVE, active.status)
+        val stored = sessions.messagesFor(active.id)
+        assertEquals(listOf(0, 1, 2, 3), stored.map { it.sequence })
+        assertEquals(listOf("user", "assistant", "user", "assistant"), stored.map { it.role })
+        assertEquals(listOf("who-stress-01#p3", "cbt-thought-record#s2"), stored[1].sourceIds)
+        assertEquals("v1.0.0", stored[1].promptVersion)
+        assertEquals("stub-v1", stored[1].modelVersion)
+        scope1.cancel()
+
+        val (vm2, _, scope2) = viewModelWithPersistence(QueuedTransport(fixture), sessions)
+        assertEquals(4, vm2.uiState.value.lines.size)
+        assertEquals("First message", vm2.uiState.value.lines[0].text)
+        assertTrue(vm2.uiState.value.lines[0].fromUser)
+        assertEquals(listOf("who-stress-01#p3", "cbt-thought-record#s2"), vm2.uiState.value.lines[1].sourceIds)
+
+        vm2.send("Third message")
+        val updated = sessions.messagesFor(active.id)
+        assertEquals(listOf(0, 1, 2, 3, 4, 5), updated.map { it.sequence })
+        scope2.cancel()
+    }
+
+    @Test
+    fun emptyInMemoryOrEmptyStoredSessionIsNotResurrectedAsEmpty() {
+        val sessions = FakeCompanionSessionRepository()
+        sessions.sessions += ReframeSession(
+            id = "empty-companion",
+            userId = "u1",
+            checkInId = null,
+            currentStep = 0,
+            status = ReframeSession.STATUS_ACTIVE,
+            promptVersion = null,
+            modelVersion = null,
+            startedAt = 1_700_000_000_000L,
+            completedAt = null,
+            kind = ReframeSession.KIND_COMPANION,
+        )
+
+        val (vm, _, scope) = viewModelWithPersistence(NeverCalledTransport(), sessions)
+        assertTrue(vm.uiState.value.lines.isEmpty())
+        assertEquals(1, sessions.sessions.size)
+        scope.cancel()
+    }
+
+    @Test
+    fun retryAfterOfflineFailurePersistsExchangeOnceAndEndSessionMarksCompleted() {
+        val sessions = FakeCompanionSessionRepository()
+        val (vm1, _, scope1) = viewModelWithPersistence(FailOnceTransport(fixture), sessions)
+
+        vm1.send("A busy day")
+        assertTrue(sessions.messages.isEmpty())
+        assertTrue(sessions.sessions.isEmpty())
+
+        vm1.retry()
+        val active = sessions.sessions.single()
+        val stored = sessions.messagesFor(active.id)
+        assertEquals(listOf(0, 1), stored.map { it.sequence })
+        assertEquals(listOf("user", "assistant"), stored.map { it.role })
+
+        vm1.endSession()
+        assertEquals(ReframeSession.STATUS_COMPLETED, sessions.sessions.single().status)
+        assertNotNull(sessions.sessions.single().completedAt)
+        assertTrue(vm1.uiState.value.lines.isEmpty())
+        scope1.cancel()
+
+        val (vm2, _, scope2) = viewModelWithPersistence(NeverCalledTransport(), sessions)
+        assertTrue(vm2.uiState.value.lines.isEmpty())
+        scope2.cancel()
+    }
+
+    @Test
+    fun safetyHaltsWriteNoMessageRowOnLocalOrClassifierEscalation() {
+        val sessions = FakeCompanionSessionRepository()
+        val (localL3Vm, _, s1) = viewModelWithPersistence(NeverCalledTransport(), sessions)
+        localL3Vm.send("aku mau bunuh diri")
+        assertTrue(sessions.sessions.isEmpty())
+        assertTrue(sessions.messages.isEmpty())
+        s1.cancel()
+
+        val (localL2Vm, _, s2) = viewModelWithPersistence(NeverCalledTransport(), sessions)
+        localL2Vm.send("aku ingin mati")
+        localL2Vm.answerAsq(yes = true)
+        repeat(4) { localL2Vm.answerAsq(yes = false) }
+        assertTrue(sessions.sessions.isEmpty())
+        assertTrue(sessions.messages.isEmpty())
+        s2.cancel()
+
+        val l3Reply = JSONObject(fixture)
+            .put("risk_level", JSONObject().put("level", "L3").put("confidence", 0.95))
+            .toString()
+        val (classifierL3Vm, _, s3) = viewModelWithPersistence(QueuedTransport(l3Reply), sessions)
+        classifierL3Vm.send("deadlines everywhere")
+        assertTrue(sessions.sessions.isEmpty())
+        assertTrue(sessions.messages.isEmpty())
+        s3.cancel()
+
+        val l2Reply = JSONObject(fixture)
+            .put("risk_level", JSONObject().put("level", "L2").put("confidence", 0.8))
+            .toString()
+        val (classifierL2Vm, _, s4) = viewModelWithPersistence(QueuedTransport(l2Reply), sessions)
+        classifierL2Vm.send("deadlines everywhere")
+        assertTrue(sessions.messages.isEmpty())
+        repeat(4) { classifierL2Vm.answerAsq(yes = false) }
+        assertEquals(2, sessions.messages.size)
+        assertEquals(listOf("who-stress-01#p3", "cbt-thought-record#s2"), sessions.messages[1].sourceIds)
+        s4.cancel()
+    }
+
+    private fun viewModelWithPersistence(
+        transport: GenerationTransport,
+        sessionRepository: FakeCompanionSessionRepository,
+    ): Triple<CompanionViewModel, RecordingSafetyRepository, CoroutineScope> {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val safety = RecordingSafetyRepository()
+        var nextIdNum = 0
+        var clockTick = 1_700_000_000_000L
+        val viewModel = CompanionViewModel(
+            generationClient = GenerationClient("http://localhost:8787", transport),
+            safetyRepository = safety,
+            sessionStore = FixedSessionStore(SessionInfo(userId = "u1", email = "guest@local")),
+            sessionRepository = sessionRepository,
+            now = {
+                clockTick += 1_000L
+                clockTick
+            },
+            newId = {
+                nextIdNum += 1
+                "id-$nextIdNum"
+            },
+            externalScope = scope,
+        )
+        return Triple(viewModel, safety, scope)
+    }
+
+    private class FakeCompanionSessionRepository : SessionRepository {
+        val sessions = mutableListOf<ReframeSession>()
+        val messages = mutableListOf<SessionMessage>()
+        private var sessionCounter = 0
+
+        override suspend fun start(userId: String, checkInId: String?, now: Long): ReframeSession {
+            sessionCounter += 1
+            val created = ReframeSession(
+                id = "reframe-$sessionCounter",
+                userId = userId,
+                checkInId = checkInId,
+                currentStep = 0,
+                status = ReframeSession.STATUS_ACTIVE,
+                promptVersion = null,
+                modelVersion = null,
+                startedAt = now,
+                completedAt = null,
+                kind = ReframeSession.KIND_REFRAME,
+            )
+            sessions += created
+            return created
+        }
+
+        override suspend fun startCompanion(userId: String, now: Long): ReframeSession {
+            sessionCounter += 1
+            val created = ReframeSession(
+                id = "companion-$sessionCounter",
+                userId = userId,
+                checkInId = null,
+                currentStep = 0,
+                status = ReframeSession.STATUS_ACTIVE,
+                promptVersion = null,
+                modelVersion = null,
+                startedAt = now,
+                completedAt = null,
+                kind = ReframeSession.KIND_COMPANION,
+            )
+            sessions += created
+            return created
+        }
+
+        override suspend fun findActive(userId: String): ReframeSession? = sessions.lastOrNull {
+            it.userId == userId && it.kind == ReframeSession.KIND_REFRAME && it.status == ReframeSession.STATUS_ACTIVE
+        }
+
+        override suspend fun findActiveCompanion(userId: String): ReframeSession? = sessions.lastOrNull {
+            it.userId == userId && it.kind == ReframeSession.KIND_COMPANION && it.status == ReframeSession.STATUS_ACTIVE
+        }
+
+        override suspend fun findById(id: String): ReframeSession? = sessions.firstOrNull { it.id == id }
+
+        override suspend fun all(userId: String): List<ReframeSession> = sessions.filter { it.userId == userId }
+
+        override suspend fun save(session: ReframeSession) {
+            val index = sessions.indexOfFirst { it.id == session.id }
+            if (index >= 0) {
+                sessions[index] = session
+            } else {
+                sessions += session
+            }
+        }
+
+        override suspend fun appendMessage(message: SessionMessage) {
+            messages += message
+        }
+
+        override suspend fun messages(sessionId: String): List<SessionMessage> = messagesFor(sessionId)
+
+        fun messagesFor(sessionId: String): List<SessionMessage> =
+            messages.filter { it.sessionId == sessionId }.sortedBy { it.sequence }
     }
 
     private fun viewModelWithLibrary(

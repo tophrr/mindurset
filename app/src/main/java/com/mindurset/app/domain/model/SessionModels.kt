@@ -29,11 +29,14 @@ data class ReframeSession(
     val modelVersion: String?,
     val startedAt: Long,
     val completedAt: Long?,
+    val kind: String = KIND_REFRAME,
 ) {
     companion object {
         const val STATUS_ACTIVE = "active"
         const val STATUS_COMPLETED = "completed"
         const val STATUS_HALTED = "halted"
+        const val KIND_REFRAME = "reframe"
+        const val KIND_COMPANION = "companion"
     }
 }
 
@@ -47,6 +50,8 @@ data class SessionMessage(
     /** Which prompt and model produced this row; null for anything the person typed. */
     val promptVersion: String? = null,
     val modelVersion: String? = null,
+    /** Corpus identifiers behind a grounded reply; empty for user text or offline paths. */
+    val sourceIds: List<String> = emptyList(),
 )
 
 data class MicroAction(

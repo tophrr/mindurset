@@ -2,11 +2,15 @@ package com.mindurset.app.data.repository
 
 import android.content.Context
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mindurset.app.data.local.MIGRATION_1_2
 import com.mindurset.app.data.local.MIGRATION_2_3
 import com.mindurset.app.data.local.MIGRATION_3_4
+import com.mindurset.app.data.local.MIGRATION_4_5
 import com.mindurset.app.data.local.MindUrSetDatabase
 import com.mindurset.app.domain.model.ReframeSession
 import com.mindurset.app.domain.model.SessionMessage
@@ -44,7 +48,7 @@ class SessionPersistenceIntegrationTest {
         ApplicationProvider.getApplicationContext(),
         MindUrSetDatabase::class.java,
         dbFile.absolutePath,
-    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
         .allowMainThreadQueries()
         .build()
 
@@ -117,5 +121,89 @@ class SessionPersistenceIntegrationTest {
             ),
             reloadedMessages.map { it.content },
         )
+    }
+
+    @Test
+    fun migration4To5PreservesExistingSessionsAndMessagesAndIsolatesCompanionFromReframe() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(dbFile.absolutePath)
+                .callback(
+                    object : SupportSQLiteOpenHelper.Callback(4) {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            createV4Schema(db)
+                        }
+
+                        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                    },
+                )
+                .build(),
+        )
+        helper.writableDatabase.use { v4Db ->
+            v4Db.execSQL(
+                "INSERT INTO `reframe_session` " +
+                    "(`id`, `userId`, `checkInId`, `currentStep`, `status`, `promptVersion`, `modelVersion`, " +
+                    "`startedAt`, `completedAt`, `createdAt`, `updatedAt`) " +
+                    "VALUES ('v4-reframe', 'user-1', NULL, 1, 'active', NULL, NULL, 1000, NULL, 1000, 1000)",
+            )
+            v4Db.execSQL(
+                "INSERT INTO `session_message` " +
+                    "(`id`, `sessionId`, `role`, `content`, `sequence`, " +
+                    "`createdAt`, `promptVersion`, `modelVersion`) " +
+                    "VALUES ('v4-msg', 'v4-reframe', 'thought', 'Existing v4 thought', 0, 1000, NULL, NULL)",
+            )
+        }
+        helper.close()
+
+        val upgraded = openDb().also { openDatabase = it }
+        val repo = SessionRepositoryImpl(upgraded.reframeSessionDao(), upgraded.sessionMessageDao())
+
+        val companion = repo.startCompanion(userId = "user-1", now = 2_000L)
+        assertEquals(ReframeSession.KIND_COMPANION, companion.kind)
+
+        val activeReframe = repo.findActive("user-1")
+        assertNotNull(activeReframe)
+        assertEquals("v4-reframe", activeReframe?.id)
+        assertEquals(ReframeSession.KIND_REFRAME, activeReframe?.kind)
+
+        val activeCompanion = repo.findActiveCompanion("user-1")
+        assertEquals(companion.id, activeCompanion?.id)
+
+        val v4Messages = repo.messages("v4-reframe")
+        assertEquals(1, v4Messages.size)
+        assertEquals("Existing v4 thought", v4Messages.single().content)
+        assertEquals(emptyList<String>(), v4Messages.single().sourceIds)
+    }
+
+    private fun createV4Schema(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `user_account` (`id` TEXT NOT NULL, `email` TEXT NOT NULL, " +
+                "`passwordHash` TEXT NOT NULL, `passwordSalt` TEXT NOT NULL, `iterations` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_user_account_email` ON `user_account` (`email`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `user_profile` (`userId` TEXT NOT NULL, `displayName` TEXT NOT NULL, " +
+                "`email` TEXT NOT NULL, `joinedAt` INTEGER NOT NULL, `reminderEnabled` INTEGER NOT NULL, " +
+                "`reminderHour` INTEGER NOT NULL, `language` TEXT NOT NULL, PRIMARY KEY(`userId`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `check_in_log` (`id` TEXT NOT NULL, `userId` TEXT NOT NULL, " +
+                "`emotion` TEXT NOT NULL, `intensity` INTEGER NOT NULL, `note` TEXT, `createdAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_check_in_log_userId` ON `check_in_log` (`userId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_check_in_log_createdAt` ON `check_in_log` (`createdAt`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `journal_entry` (`id` TEXT NOT NULL, `userId` TEXT NOT NULL, " +
+                "`challenge` TEXT NOT NULL, `reframe` TEXT NOT NULL, `gratitude` TEXT NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_journal_entry_userId` ON `journal_entry` (`userId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_journal_entry_createdAt` ON `journal_entry` (`createdAt`)")
+        MIGRATION_1_2.migrate(db)
+        MIGRATION_2_3.migrate(db)
+        MIGRATION_3_4.migrate(db)
     }
 }

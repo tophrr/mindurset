@@ -46,7 +46,7 @@ data class JournalEntryEntity(
     val updatedAt: Long,
 )
 
-/** One reframe attempt. Steps run 0..2, and 3 means the session completed. */
+/** One reframe or companion session. Reframe steps run 0..2, and 3 means completed. */
 @Entity(tableName = "reframe_session", indices = [Index("userId"), Index("createdAt")])
 data class ReframeSessionEntity(
     @PrimaryKey val id: String,
@@ -60,6 +60,7 @@ data class ReframeSessionEntity(
     val completedAt: Long?,
     val createdAt: Long,
     val updatedAt: Long,
+    val kind: String = "reframe",
 )
 
 @Entity(tableName = "session_message", indices = [Index("sessionId"), Index("createdAt")])
@@ -72,6 +73,7 @@ data class SessionMessageEntity(
     val createdAt: Long,
     val promptVersion: String? = null,
     val modelVersion: String? = null,
+    val sourceIds: String? = null,
 )
 
 /** Contextual memory: at most three of these survive, each with its own retention date. */

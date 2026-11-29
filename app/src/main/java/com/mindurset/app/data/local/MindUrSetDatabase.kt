@@ -20,7 +20,7 @@ import androidx.room.RoomDatabase
         ConsentRecordEntity::class,
         OnboardingBaselineEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class MindUrSetDatabase : RoomDatabase() {
@@ -53,7 +53,7 @@ abstract class MindUrSetDatabase : RoomDatabase() {
 
         fun build(context: Context): MindUrSetDatabase =
             Room.databaseBuilder(context.applicationContext, MindUrSetDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

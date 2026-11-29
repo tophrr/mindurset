@@ -102,11 +102,16 @@ interface OnboardingBaselineRepository {
     suspend fun save(baseline: OnboardingBaseline)
 }
 
-/** A reframe session and its messages. Steps run 0..2, step 3 means completed. */
+/** A reframe or companion session and its messages. */
 interface SessionRepository {
     suspend fun start(userId: String, checkInId: String?, now: Long): ReframeSession
 
+    suspend fun startCompanion(userId: String, now: Long): ReframeSession =
+        start(userId = userId, checkInId = null, now = now)
+
     suspend fun findActive(userId: String): ReframeSession?
+
+    suspend fun findActiveCompanion(userId: String): ReframeSession? = null
 
     suspend fun findById(id: String): ReframeSession?
 
