@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Profile entry row & screen header -->
+    <string name="counsellor_summary_menu_label">Counsellor summary</string>
+    <string name="counsellor_summary_title">Counsellor summary</string>
+
+    <!-- Intro & privacy card -->
+    <string name="counsellor_summary_intro_heading">Share a two-week overview</string>
+    <string name="counsellor_summary_intro_body">This preview gathers counts, dates, weekly intensity averages, mood trend direction, safety event counts by level, and any stored session summaries from the last two weeks.</string>
+    <string name="counsellor_summary_privacy_note">Your journal entries, check-in notes, chat messages, and safety trigger phrases are never included.</string>
+    <string name="counsellor_summary_empty_notice">Nothing has been recorded in the last two weeks yet. Check back after a check-in or session.</string>
+    <string name="counsellor_summary_no_summaries_notice">No session summaries are stored for the last two weeks yet, so only available counts and trends are shown.</string>
+
+    <!-- Preview card -->
+    <string name="counsellor_summary_preview_heading">Preview before sharing</string>
+
+    <!-- Explicit consent gate & share button -->
+    <string name="counsellor_summary_consent_label">I understand this summary will leave my device when I share it.</string>
+    <string name="counsellor_summary_share_button">Share summary</string>
+    <string name="counsellor_summary_share_subject">Mind-Ur-Set two-week summary</string>
+    <string name="counsellor_summary_share_chooser">Share counsellor summary</string>
+    <string name="counsellor_summary_share_unavailable">No app is available on this device to share text.</string>
+
+    <!-- Formatted plain-text summary -->
+    <string name="counsellor_summary_doc_title">Mind-Ur-Set — Two-week summary</string>
+    <string name="counsellor_summary_period">Period: %1$s – %2$s</string>
+    <string name="counsellor_summary_empty_body">No check-ins, completed reframe sessions, journal entries, or session summaries were recorded in this two-week period.</string>
+    <string name="counsellor_summary_checkins_count">Check-ins: %1$d</string>
+    <string name="counsellor_summary_checkins_none">Check-ins: none recorded</string>
+    <string name="counsellor_summary_single_checkin">Check-ins: 1 (%1$s)</string>
+    <string name="counsellor_summary_single_intensity">Average intensity (Week %1$d, %2$s – %3$s): %4$s/10</string>
+    <string name="counsellor_summary_single_footer">No completed reframe sessions, journal entries, or session summaries were recorded in this period.</string>
+    <string name="counsellor_summary_weekly_heading">Average intensity by week:</string>
+    <plurals name="counsellor_summary_weekly_intensity_item">
+        <item quantity="one">- Week %1$d (%2$s – %3$s): %4$s/10 (%5$d check-in)</item>
+        <item quantity="other">- Week %1$d (%2$s – %3$s): %4$s/10 (%5$d check-ins)</item>
+    </plurals>
+    <string name="counsellor_summary_trend_line">Mood trend: %1$s</string>
+    <string name="counsellor_summary_trend_improving">Improving</string>
+    <string name="counsellor_summary_trend_steady">Steady</string>
+    <string name="counsellor_summary_trend_dipping">Trending lower</string>
+    <string name="counsellor_summary_trend_insufficient_single">Not enough data yet (1 check-in recorded)</string>
+    <string name="counsellor_summary_trend_insufficient">Not enough data yet</string>
+    <string name="counsellor_summary_activity_heading">Activity:</string>
+    <string name="counsellor_summary_reframes_item">- Completed reframe sessions: %1$d</string>
+    <string name="counsellor_summary_journals_item">- Journal entries: %1$d</string>
+    <string name="counsellor_summary_safety_heading">Safety events (counts only):</string>
+    <string name="counsellor_summary_safety_item" translatable="false">- %1$s: %2$d</string>
+    <string name="counsellor_summary_sessions_heading">Session summaries:</string>
+    <string name="counsellor_summary_session_item" translatable="false">- %1$s: %2$s</string>
+    <string name="counsellor_summary_sessions_empty">- None saved for this two-week period.</string>
+    <string name="counsellor_summary_sessions_empty_memory_off">- None saved for this period (contextual memory is off).</string>
+</resources>

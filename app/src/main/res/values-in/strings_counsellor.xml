@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Baris menu profil & judul layar -->
+    <string name="counsellor_summary_menu_label">Ringkasan untuk konselor</string>
+    <string name="counsellor_summary_title">Ringkasan konselor</string>
+
+    <!-- Kartu pengantar & privasi -->
+    <string name="counsellor_summary_intro_heading">Bagikan ringkasan dua minggu</string>
+    <string name="counsellor_summary_intro_body">Pratinjau ini menghimpun jumlah catatan, tanggal, rata-rata intensitas mingguan, arah tren suasana hati, jumlah kejadian keselamatan per level, dan ringkasan sesi yang tersimpan dalam dua minggu terakhir.</string>
+    <string name="counsellor_summary_privacy_note">Isi jurnal, catatan check-in, pesan obrolan, dan frasa pemicu keselamatan tidak pernah disertakan.</string>
+    <string name="counsellor_summary_empty_notice">Belum ada catatan dalam dua minggu terakhir. Kembali lagi setelah kamu melakukan check-in atau sesi.</string>
+    <string name="counsellor_summary_no_summaries_notice">Belum ada ringkasan sesi yang tersimpan untuk dua minggu terakhir, jadi hanya jumlah dan tren yang tersedia yang ditampilkan.</string>
+
+    <!-- Kartu pratinjau -->
+    <string name="counsellor_summary_preview_heading">Pratinjau sebelum dibagikan</string>
+
+    <!-- Gerbang persetujuan eksplisit & tombol bagikan -->
+    <string name="counsellor_summary_consent_label">Saya memahami ringkasan ini akan keluar dari perangkat saya saat saya membagikannya.</string>
+    <string name="counsellor_summary_share_button">Bagikan ringkasan</string>
+    <string name="counsellor_summary_share_subject">Ringkasan dua minggu Mind-Ur-Set</string>
+    <string name="counsellor_summary_share_chooser">Bagikan ringkasan konselor</string>
+    <string name="counsellor_summary_share_unavailable">Tidak ada aplikasi di perangkat ini untuk membagikan teks.</string>
+
+    <!-- Format teks ringkasan polos -->
+    <string name="counsellor_summary_doc_title">Mind-Ur-Set — Ringkasan dua minggu</string>
+    <string name="counsellor_summary_period">Periode: %1$s – %2$s</string>
+    <string name="counsellor_summary_empty_body">Belum ada check-in, sesi reframing selesai, entri jurnal, atau ringkasan sesi yang tercatat dalam periode dua minggu ini.</string>
+    <string name="counsellor_summary_checkins_count">Check-in: %1$d</string>
+    <string name="counsellor_summary_checkins_none">Check-in: belum ada</string>
+    <string name="counsellor_summary_single_checkin">Check-in: 1 (%1$s)</string>
+    <string name="counsellor_summary_single_intensity">Rata-rata intensitas (Minggu %1$d, %2$s – %3$s): %4$s/10</string>
+    <string name="counsellor_summary_single_footer">Belum ada sesi reframing selesai, entri jurnal, atau ringkasan sesi yang tercatat dalam periode ini.</string>
+    <string name="counsellor_summary_weekly_heading">Rata-rata intensitas per minggu:</string>
+    <plurals name="counsellor_summary_weekly_intensity_item">
+        <item quantity="other">- Minggu %1$d (%2$s – %3$s): %4$s/10 (%5$d check-in)</item>
+    </plurals>
+    <string name="counsellor_summary_trend_line">Tren suasana hati: %1$s</string>
+    <string name="counsellor_summary_trend_improving">Membaik</string>
+    <string name="counsellor_summary_trend_steady">Stabil</string>
+    <string name="counsellor_summary_trend_dipping">Cenderung menurun</string>
+    <string name="counsellor_summary_trend_insufficient_single">Data belum cukup (baru 1 check-in tercatat)</string>
+    <string name="counsellor_summary_trend_insufficient">Data belum cukup</string>
+    <string name="counsellor_summary_activity_heading">Aktivitas:</string>
+    <string name="counsellor_summary_reframes_item">- Sesi reframing selesai: %1$d</string>
+    <string name="counsellor_summary_journals_item">- Entri jurnal: %1$d</string>
+    <string name="counsellor_summary_safety_heading">Kejadian keselamatan (hanya jumlah):</string>
+    <string name="counsellor_summary_sessions_heading">Ringkasan sesi:</string>
+    <string name="counsellor_summary_sessions_empty">- Belum ada yang tersimpan untuk periode dua minggu ini.</string>
+    <string name="counsellor_summary_sessions_empty_memory_off">- Belum ada yang tersimpan untuk periode ini (memori kontekstual sedang nonaktif).</string>
+</resources>

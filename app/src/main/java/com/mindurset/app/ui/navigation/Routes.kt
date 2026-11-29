@@ -23,6 +23,7 @@ object Routes {
     const val COMPANION = "companion"
     const val PROFILE = "profile"
     const val PROFILE_EDIT = "profile_edit"
+    const val COUNSELLOR_SUMMARY = "counsellor_summary"
     const val SETTINGS = "settings"
     const val DATA_CONSENT = "data_consent"
     const val MEMORY = "memory"
