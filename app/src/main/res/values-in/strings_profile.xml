@@ -12,6 +12,22 @@
     <string name="profile_logout">Keluar</string>
     <string name="profile_open_menu">Buka menu</string>
     <string name="profile_section_account">Akun</string>
+    <string name="profile_account_anonymous_badge">Sesi anonim di perangkat ini</string>
+    <string name="profile_account_local_badge">Akun lokal offline di perangkat ini</string>
+    <string name="profile_account_upgrade_title">Simpan identitas Anda</string>
+    <string name="profile_account_upgrade_body">Hubungkan email atau akun Google agar seluruh check-in dan refleksi Anda tetap tersimpan dengan ID yang sama.</string>
+    <string name="profile_account_link_email">Hubungkan dengan email &amp; kata sandi</string>
+    <string name="profile_account_link_google">Hubungkan dengan Google</string>
+    <string name="profile_account_linking">Menghubungkan…</string>
+    <string name="profile_account_unverified_title">Email belum terverifikasi</string>
+    <string name="profile_account_unverified_body">Semua fitur aplikasi tetap berjalan normal. Verifikasi mengonfirmasi alamat email Anda untuk pencadangan nanti.</string>
+    <string name="profile_account_resend_verification">Kirim ulang email verifikasi</string>
+    <string name="profile_account_check_verification">Sudah verifikasi</string>
+    <string name="profile_account_verified_badge">Email terverifikasi</string>
+    <string name="profile_account_send_reset">Kirim email atur ulang kata sandi</string>
+    <string name="profile_account_verification_sent">Email verifikasi dikirim. Periksa kotak masuk Anda.</string>
+    <string name="profile_account_still_unverified">Belum terverifikasi. Buka tautan di email Anda lalu periksa lagi.</string>
+    <string name="profile_account_upgraded">Akun terhubung tanpa kehilangan data lokal Anda.</string>
 
     <!-- Mood card -->
     <string name="profile_mood_weekly">Mingguan</string>

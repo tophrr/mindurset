@@ -5,9 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindurset.app.domain.auth.AuthErrorCode
+import com.mindurset.app.domain.auth.AuthResult
+import com.mindurset.app.domain.auth.FirebaseIdentityMapper
 import com.mindurset.app.domain.auth.ValidateCredentials
-import com.mindurset.app.domain.model.SessionInfo
 import com.mindurset.app.domain.repository.AuthRepository
+import com.mindurset.app.domain.repository.PreferencesStore
 import com.mindurset.app.domain.repository.SessionStore
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +25,7 @@ data class RegisterUiState(
     val passwordErrorKey: String? = null,
     val confirmErrorKey: String? = null,
     val formErrorKey: String? = null,
+    val formErrorDetail: String? = null,
     val isLoading: Boolean = false,
 )
 
@@ -29,8 +33,11 @@ sealed interface RegisterEffect {
     data object Registered : RegisterEffect
 }
 
-class RegisterViewModel(private val authRepository: AuthRepository, private val sessionStore: SessionStore) :
-    ViewModel() {
+class RegisterViewModel(
+    private val authRepository: AuthRepository,
+    private val sessionStore: SessionStore,
+    private val preferencesStore: PreferencesStore? = null,
+) : ViewModel() {
     var uiState by mutableStateOf(RegisterUiState())
         private set
 
@@ -38,15 +45,21 @@ class RegisterViewModel(private val authRepository: AuthRepository, private val 
     val effects: Flow<RegisterEffect> = effectChannel.receiveAsFlow()
 
     fun onEmailChange(value: String) {
-        uiState = uiState.copy(email = value, emailErrorKey = null, formErrorKey = null)
+        uiState = uiState.copy(email = value, emailErrorKey = null, formErrorKey = null, formErrorDetail = null)
     }
 
     fun onPasswordChange(value: String) {
-        uiState = uiState.copy(password = value, passwordErrorKey = null, confirmErrorKey = null, formErrorKey = null)
+        uiState = uiState.copy(
+            password = value,
+            passwordErrorKey = null,
+            confirmErrorKey = null,
+            formErrorKey = null,
+            formErrorDetail = null,
+        )
     }
 
     fun onConfirmChange(value: String) {
-        uiState = uiState.copy(confirm = value, confirmErrorKey = null, formErrorKey = null)
+        uiState = uiState.copy(confirm = value, confirmErrorKey = null, formErrorKey = null, formErrorDetail = null)
     }
 
     fun submit() {
@@ -59,27 +72,52 @@ class RegisterViewModel(private val authRepository: AuthRepository, private val 
                     passwordErrorKey = validation.errors[ValidateCredentials.Field.PASSWORD],
                     confirmErrorKey = validation.errors[ValidateCredentials.Field.CONFIRM],
                     formErrorKey = null,
+                    formErrorDetail = null,
                 )
             return
         }
 
-        uiState = uiState.copy(isLoading = true, formErrorKey = null)
+        uiState = uiState.copy(isLoading = true, formErrorKey = null, formErrorDetail = null)
         viewModelScope.launch {
-            // register() hashes the password with PBKDF2; isLoading covers that window.
-            val account =
-                try {
-                    authRepository.register(uiState.email.trim(), uiState.password)
-                } catch (e: IllegalArgumentException) {
-                    uiState = uiState.copy(isLoading = false, emailErrorKey = AuthErrors.EMAIL_TAKEN)
-                    return@launch
-                } catch (e: Exception) {
-                    uiState = uiState.copy(isLoading = false, formErrorKey = AuthErrors.GENERIC)
-                    return@launch
+            when (val result = authRepository.registerWithEmail(uiState.email.trim(), uiState.password)) {
+                is AuthResult.Success -> {
+                    sessionStore.signIn(FirebaseIdentityMapper.toSessionInfo(result.value))
+                    preferencesStore?.setExplicitSignOut(false)
+                    uiState = uiState.copy(isLoading = false)
+                    effectChannel.send(RegisterEffect.Registered)
                 }
 
-            sessionStore.signIn(SessionInfo(account.id, account.email))
-            uiState = uiState.copy(isLoading = false)
-            effectChannel.send(RegisterEffect.Registered)
+                is AuthResult.Failure -> {
+                    when (result.code) {
+                        AuthErrorCode.EMAIL_ALREADY_IN_USE -> {
+                            uiState = uiState.copy(isLoading = false, emailErrorKey = AuthErrors.EMAIL_TAKEN)
+                        }
+
+                        AuthErrorCode.CREDENTIAL_ALREADY_IN_USE -> {
+                            uiState = uiState.copy(
+                                isLoading = false,
+                                formErrorKey = AuthErrors.CREDENTIAL_IN_USE,
+                            )
+                        }
+
+                        AuthErrorCode.WEAK_PASSWORD -> {
+                            uiState = uiState.copy(isLoading = false, passwordErrorKey = AuthErrors.WEAK_PASSWORD)
+                        }
+
+                        else -> {
+                            uiState = uiState.copy(
+                                isLoading = false,
+                                formErrorKey = AuthErrors.fromCode(result.code),
+                                formErrorDetail = if (result.code == AuthErrorCode.PROVIDER_DISABLED) {
+                                    result.detailCode
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

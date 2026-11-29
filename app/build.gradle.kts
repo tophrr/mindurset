@@ -6,6 +6,16 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// `google-services.json` is project configuration and is gitignored, so a clone or a CI runner without
+// it must still build: the plugin is applied only when the file is there, and Firebase identity is a
+// runtime fallback rather than a hard dependency. With the file absent the app keeps its local account
+// path and `AuthRepository` reports Firebase as unavailable instead of crashing at startup.
+val googleServicesPlugin =
+    libs.plugins.google.services
+        .get()
+        .pluginId
+if (file("google-services.json").exists()) apply(plugin = googleServicesPlugin)
+
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
@@ -122,6 +132,12 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.datastore.preferences)
+
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
 
     testImplementation(libs.junit)
     testImplementation(libs.json)

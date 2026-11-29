@@ -257,3 +257,36 @@ interface OnboardingBaselineDao {
     @Query("DELETE FROM onboarding_baseline WHERE userId = :userId")
     suspend fun deleteForUser(userId: String)
 }
+
+@Dao
+interface UserIdMigrationDao {
+    @Query("UPDATE user_profile SET userId = :newUserId, email = :newEmail WHERE userId = :oldUserId")
+    suspend fun migrateProfile(oldUserId: String, newUserId: String, newEmail: String)
+
+    @Query("UPDATE check_in_log SET userId = :newUserId WHERE userId = :oldUserId")
+    suspend fun migrateCheckIns(oldUserId: String, newUserId: String)
+
+    @Query("UPDATE journal_entry SET userId = :newUserId WHERE userId = :oldUserId")
+    suspend fun migrateJournals(oldUserId: String, newUserId: String)
+
+    @Query("UPDATE reframe_session SET userId = :newUserId WHERE userId = :oldUserId")
+    suspend fun migrateSessions(oldUserId: String, newUserId: String)
+
+    @Query("UPDATE session_summary SET userId = :newUserId WHERE userId = :oldUserId")
+    suspend fun migrateSummaries(oldUserId: String, newUserId: String)
+
+    @Query("UPDATE micro_action SET userId = :newUserId WHERE userId = :oldUserId")
+    suspend fun migrateMicroActions(oldUserId: String, newUserId: String)
+
+    @Query("UPDATE safety_event SET userId = :newUserId WHERE userId = :oldUserId")
+    suspend fun migrateSafetyEvents(oldUserId: String, newUserId: String)
+
+    @Query("UPDATE trusted_contact SET userId = :newUserId WHERE userId = :oldUserId")
+    suspend fun migrateTrustedContacts(oldUserId: String, newUserId: String)
+
+    @Query("UPDATE consent_record SET userId = :newUserId WHERE userId = :oldUserId")
+    suspend fun migrateConsentRecords(oldUserId: String, newUserId: String)
+
+    @Query("UPDATE onboarding_baseline SET userId = :newUserId WHERE userId = :oldUserId")
+    suspend fun migrateOnboardingBaseline(oldUserId: String, newUserId: String)
+}

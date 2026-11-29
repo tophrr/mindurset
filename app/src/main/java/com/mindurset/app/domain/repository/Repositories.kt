@@ -1,5 +1,7 @@
 package com.mindurset.app.domain.repository
 
+import com.mindurset.app.domain.auth.AuthErrorCode
+import com.mindurset.app.domain.auth.AuthResult
 import com.mindurset.app.domain.model.CheckIn
 import com.mindurset.app.domain.model.ConsentRecord
 import com.mindurset.app.domain.model.JournalEntry
@@ -14,6 +16,7 @@ import com.mindurset.app.domain.model.TrustedContact
 import com.mindurset.app.domain.model.UserAccount
 import com.mindurset.app.domain.model.UserProfile
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 interface AuthRepository {
     suspend fun findAccount(email: String): UserAccount?
@@ -25,6 +28,48 @@ interface AuthRepository {
     suspend fun signIn(email: String, password: String): UserAccount?
 
     suspend fun deleteAccount(userId: String)
+
+    /** Signs in anonymously via Firebase, falling back to a local account when offline/unavailable. */
+    suspend fun signInAnonymously(): AuthResult<UserAccount> = AuthResult.Failure(AuthErrorCode.FIREBASE_UNAVAILABLE)
+
+    /** Returns the currently signed-in Firebase identity if available, or null. */
+    suspend fun currentIdentity(): UserAccount? = null
+
+    /** Reloads the remote identity (e.g. to observe email verification status changes). */
+    suspend fun reloadIdentity(): AuthResult<UserAccount?> = AuthResult.Success(null)
+
+    suspend fun signInWithEmail(email: String, password: String): AuthResult<UserAccount> {
+        val account = signIn(email, password)
+        return if (account != null) {
+            AuthResult.Success(account)
+        } else {
+            AuthResult.Failure(AuthErrorCode.INVALID_CREDENTIALS)
+        }
+    }
+
+    suspend fun registerWithEmail(email: String, password: String): AuthResult<UserAccount> = try {
+        AuthResult.Success(register(email, password))
+    } catch (_: IllegalArgumentException) {
+        AuthResult.Failure(AuthErrorCode.EMAIL_ALREADY_IN_USE)
+    }
+
+    /** Upgrades the current anonymous user to email/password without changing uid. */
+    suspend fun upgradeWithEmail(email: String, password: String): AuthResult<UserAccount> =
+        AuthResult.Failure(AuthErrorCode.FIREBASE_UNAVAILABLE)
+
+    /** Upgrades the current anonymous user to Google Sign-In without changing uid. */
+    suspend fun upgradeWithGoogle(idToken: String): AuthResult<UserAccount> =
+        AuthResult.Failure(AuthErrorCode.FIREBASE_UNAVAILABLE)
+
+    suspend fun signInWithGoogle(idToken: String): AuthResult<UserAccount> =
+        AuthResult.Failure(AuthErrorCode.FIREBASE_UNAVAILABLE)
+
+    suspend fun sendEmailVerification(): AuthResult<Unit> = AuthResult.Failure(AuthErrorCode.FIREBASE_UNAVAILABLE)
+
+    suspend fun sendPasswordReset(email: String): AuthResult<Unit> =
+        AuthResult.Failure(AuthErrorCode.FIREBASE_UNAVAILABLE)
+
+    suspend fun signOutRemote() = Unit
 }
 
 interface SessionStore {
@@ -74,6 +119,8 @@ interface PreferencesStore {
     val theme: Flow<String>
     val memoryEnabled: Flow<Boolean>
     val onboardingCompleted: Flow<Boolean>
+    val offlineFallbackNoticeShown: Flow<Boolean> get() = flowOf(false)
+    val explicitSignOut: Flow<Boolean> get() = flowOf(false)
 
     fun memoryNote(userId: String): Flow<String>
 
@@ -88,6 +135,10 @@ interface PreferencesStore {
     suspend fun setMemoryEnabled(enabled: Boolean)
 
     suspend fun setOnboardingCompleted(completed: Boolean)
+
+    suspend fun setOfflineFallbackNoticeShown(shown: Boolean) = Unit
+
+    suspend fun setExplicitSignOut(signedOut: Boolean) = Unit
 
     suspend fun setMemoryNote(userId: String, note: String)
 

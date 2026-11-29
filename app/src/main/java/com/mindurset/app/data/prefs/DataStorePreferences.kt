@@ -30,12 +30,17 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
     private object Keys {
         val sessionUserId = stringPreferencesKey("session_user_id")
         val sessionEmail = stringPreferencesKey("session_email")
+        val sessionIsAnonymous = booleanPreferencesKey("session_is_anonymous")
+        val sessionEmailVerified = booleanPreferencesKey("session_email_verified")
+        val sessionIsLocalFallback = booleanPreferencesKey("session_is_local_fallback")
         val reminderEnabled = booleanPreferencesKey("reminder_enabled")
         val reminderHour = intPreferencesKey("reminder_hour")
         val language = stringPreferencesKey("language")
         val theme = stringPreferencesKey("theme")
         val memoryEnabled = booleanPreferencesKey("memory_enabled")
         val onboardingCompleted = booleanPreferencesKey("onboarding_completed")
+        val offlineFallbackNoticeShown = booleanPreferencesKey("offline_fallback_notice_shown")
+        val explicitSignOut = booleanPreferencesKey("explicit_sign_out")
 
         fun memoryNote(userId: String) = stringPreferencesKey("memory_note_$userId")
     }
@@ -44,7 +49,17 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
         store.data.map { prefs ->
             val userId = prefs[Keys.sessionUserId]
             val email = prefs[Keys.sessionEmail]
-            if (userId.isNullOrBlank()) null else SessionInfo(userId = userId, email = email.orEmpty())
+            if (userId.isNullOrBlank()) {
+                null
+            } else {
+                SessionInfo(
+                    userId = userId,
+                    email = email.orEmpty(),
+                    isAnonymous = prefs[Keys.sessionIsAnonymous] ?: false,
+                    emailVerified = prefs[Keys.sessionEmailVerified] ?: false,
+                    isLocalFallback = prefs[Keys.sessionIsLocalFallback] ?: false,
+                )
+            }
         }
 
     override suspend fun current(): SessionInfo? = session.first()
@@ -53,6 +68,10 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
         store.edit { prefs ->
             prefs[Keys.sessionUserId] = session.userId
             prefs[Keys.sessionEmail] = session.email
+            prefs[Keys.sessionIsAnonymous] = session.isAnonymous
+            prefs[Keys.sessionEmailVerified] = session.emailVerified
+            prefs[Keys.sessionIsLocalFallback] = session.isLocalFallback
+            prefs[Keys.explicitSignOut] = false
         }
     }
 
@@ -60,6 +79,9 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
         store.edit { prefs ->
             prefs.remove(Keys.sessionUserId)
             prefs.remove(Keys.sessionEmail)
+            prefs.remove(Keys.sessionIsAnonymous)
+            prefs.remove(Keys.sessionEmailVerified)
+            prefs.remove(Keys.sessionIsLocalFallback)
         }
     }
 
@@ -74,6 +96,12 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
     override val memoryEnabled: Flow<Boolean> = store.data.map { it[Keys.memoryEnabled] ?: true }
 
     override val onboardingCompleted: Flow<Boolean> = store.data.map { it[Keys.onboardingCompleted] ?: false }
+
+    override val offlineFallbackNoticeShown: Flow<Boolean> =
+        store.data.map { it[Keys.offlineFallbackNoticeShown] ?: false }
+
+    override val explicitSignOut: Flow<Boolean> =
+        store.data.map { it[Keys.explicitSignOut] ?: false }
 
     override fun memoryNote(userId: String): Flow<String> = store.data.map { it[Keys.memoryNote(userId)].orEmpty() }
 
@@ -99,6 +127,14 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
 
     override suspend fun setOnboardingCompleted(completed: Boolean) {
         store.edit { it[Keys.onboardingCompleted] = completed }
+    }
+
+    override suspend fun setOfflineFallbackNoticeShown(shown: Boolean) {
+        store.edit { it[Keys.offlineFallbackNoticeShown] = shown }
+    }
+
+    override suspend fun setExplicitSignOut(signedOut: Boolean) {
+        store.edit { it[Keys.explicitSignOut] = signedOut }
     }
 
     override suspend fun setMemoryNote(userId: String, note: String) {

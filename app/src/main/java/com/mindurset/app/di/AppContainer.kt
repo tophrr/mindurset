@@ -8,14 +8,18 @@ import com.mindurset.app.data.local.DataStoreCheckInDraftStore
 import com.mindurset.app.data.local.DataStoreJournalDraftStore
 import com.mindurset.app.data.local.JournalDraftStore
 import com.mindurset.app.data.local.LocalDataWiperImpl
+import com.mindurset.app.data.local.LocalUserIdMigrator
 import com.mindurset.app.data.local.MindUrSetDatabase
 import com.mindurset.app.data.prefs.DataStorePreferences
 import com.mindurset.app.data.remote.GenerationClient
 import com.mindurset.app.data.remote.SummaryWorker
+import com.mindurset.app.data.remote.isNetworkAvailable
+import com.mindurset.app.data.repository.AndroidFirebaseAuthGateway
 import com.mindurset.app.data.repository.AuthRepositoryImpl
 import com.mindurset.app.data.repository.CheckInRepositoryImpl
 import com.mindurset.app.data.repository.ConsentRepositoryImpl
 import com.mindurset.app.data.repository.DashboardEffortRepository
+import com.mindurset.app.data.repository.FirebaseAuthRepository
 import com.mindurset.app.data.repository.JournalRepositoryImpl
 import com.mindurset.app.data.repository.MemoryContextProviderImpl
 import com.mindurset.app.data.repository.MicroActionRepositoryImpl
@@ -65,7 +69,7 @@ class AppContainer(context: Context) {
 
     val preferencesStore: PreferencesStore = preferences
 
-    val authRepository: AuthRepository =
+    private val localAuthRepository =
         AuthRepositoryImpl(
             accountDao = database.accountDao(),
             profileDao = database.profileDao(),
@@ -73,6 +77,16 @@ class AppContainer(context: Context) {
             checkInDao = database.checkInDao(),
             sessionSummaryDao = database.sessionSummaryDao(),
             onboardingBaselineDao = database.onboardingBaselineDao(),
+        )
+
+    private val localUserIdMigrator = LocalUserIdMigrator(database = database, preferencesStore = preferences)
+
+    val authRepository: AuthRepository =
+        FirebaseAuthRepository(
+            gateway = AndroidFirebaseAuthGateway(context),
+            localFallback = localAuthRepository,
+            hasNetwork = { isNetworkAvailable(context) },
+            localUserIdMigrator = localUserIdMigrator,
         )
 
     val journalRepository: JournalRepository = JournalRepositoryImpl(database.journalDao())
