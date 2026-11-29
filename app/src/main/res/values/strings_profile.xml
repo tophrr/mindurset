@@ -83,6 +83,19 @@
     <string name="profile_settings_title">Settings</string>
     <string name="profile_section_general">General</string>
     <string name="profile_reminder_note">Off by default. Turn it on for a gentle daily nudge.</string>
+    <string name="profile_quiet_start_label">Quiet hours start</string>
+    <string name="profile_quiet_end_label">Quiet hours end</string>
+    <string name="profile_reminder_quiet_note">Reminders that fall inside quiet hours are skipped, not delayed until morning.</string>
+    <string name="profile_reminder_in_quiet_warning">Your chosen time is inside quiet hours, so it will be skipped.</string>
+    <string name="profile_reminder_permission_label">Notifications</string>
+    <string name="profile_reminder_permission_granted">Allowed</string>
+    <string name="profile_reminder_permission_needed">Asked when turned on</string>
+    <string name="profile_reminder_permission_denied_status">Blocked</string>
+    <string name="profile_reminder_permission_denied_reason">Notification permission was denied, so reminders stay off until notifications are allowed in system settings.</string>
+    <string name="profile_reminder_open_settings">Open notification settings</string>
+    <string name="reminder_channel_name">Daily check-in reminder</string>
+    <string name="reminder_channel_description">A gentle, optional reminder to check in.</string>
+    <string name="reminder_notification_body">A moment to check in, if you want one</string>
     <string name="profile_theme_label">Theme</string>
     <string name="profile_theme_value_system">System default</string>
     <string name="profile_theme_value_light">Light</string>
@@ -91,9 +104,12 @@
 
     <!-- Hour picker -->
     <string name="profile_hour_picker_title">Reminder time</string>
+    <string name="profile_quiet_start_picker_title">Quiet hours start</string>
+    <string name="profile_quiet_end_picker_title">Quiet hours end</string>
     <string name="profile_hour_picker_confirm">Done</string>
     <string name="profile_hour_picker_cancel">Cancel</string>
     <string name="profile_time_value">%1$02d:00</string>
+    <string name="profile_time_hm_value" translatable="false">%1$02d:%2$02d</string>
 
     <!-- Therapy (CBT skills) -->
     <string name="therapy_title">Therapy</string>

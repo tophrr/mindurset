@@ -3,6 +3,7 @@ package com.mindurset.app.data.prefs
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.mindurset.app.domain.usecase.IsQuietHour
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -95,6 +96,39 @@ class DataStorePreferencesTest {
 
             ds.edit { it[stringPreferencesKey("language")] = "xx-YY" }
             assertEquals("system", prefs.language.first())
+        } finally {
+            closeStore(scope)
+        }
+    }
+
+    @Test
+    fun `reminder schedule and quiet hours default and persist cleanly`() = runTest {
+        val file = tempFolder.newFile("reminder_prefs.preferences_pb")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val ds = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
+            val prefs = DataStorePreferences(ds)
+
+            assertEquals(false, prefs.reminderEnabled.first())
+            assertEquals(19, prefs.reminderHour.first())
+            assertEquals(0, prefs.reminderMinute.first())
+            assertEquals(IsQuietHour.START_HOUR, prefs.quietStartHour.first())
+            assertEquals(IsQuietHour.END_HOUR, prefs.quietEndHour.first())
+            assertEquals(null, prefs.lastReminderEpochDay.first())
+
+            prefs.setReminderEnabled(true)
+            prefs.setReminderHour(8)
+            prefs.setReminderMinute(45)
+            prefs.setQuietStartHour(21)
+            prefs.setQuietEndHour(6)
+            prefs.setLastReminderEpochDay(20_786L)
+
+            assertEquals(true, prefs.reminderEnabled.first())
+            assertEquals(8, prefs.reminderHour.first())
+            assertEquals(45, prefs.reminderMinute.first())
+            assertEquals(21, prefs.quietStartHour.first())
+            assertEquals(6, prefs.quietEndHour.first())
+            assertEquals(20_786L, prefs.lastReminderEpochDay.first())
         } finally {
             closeStore(scope)
         }

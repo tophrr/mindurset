@@ -81,6 +81,19 @@
     <string name="profile_settings_title">Pengaturan</string>
     <string name="profile_section_general">Umum</string>
     <string name="profile_reminder_note">Nonaktif secara bawaan. Aktifkan untuk pengingat lembut harian.</string>
+    <string name="profile_quiet_start_label">Mulai jam tenang</string>
+    <string name="profile_quiet_end_label">Akhir jam tenang</string>
+    <string name="profile_reminder_quiet_note">Pengingat yang jatuh pada jam tenang akan dilewati, bukan ditunda sampai pagi.</string>
+    <string name="profile_reminder_in_quiet_warning">Waktu yang dipilih berada dalam jam tenang, sehingga pengingat akan dilewati.</string>
+    <string name="profile_reminder_permission_label">Notifikasi</string>
+    <string name="profile_reminder_permission_granted">Diizinkan</string>
+    <string name="profile_reminder_permission_needed">Diminta saat diaktifkan</string>
+    <string name="profile_reminder_permission_denied_status">Diblokir</string>
+    <string name="profile_reminder_permission_denied_reason">Izin notifikasi ditolak, sehingga pengingat tetap nonaktif sampai notifikasi diizinkan di pengaturan sistem.</string>
+    <string name="profile_reminder_open_settings">Buka pengaturan notifikasi</string>
+    <string name="reminder_channel_name">Pengingat check-in harian</string>
+    <string name="reminder_channel_description">Pengingat lembut dan opsional untuk check-in.</string>
+    <string name="reminder_notification_body">Luangkan sejenak untuk check-in, jika kamu mau</string>
     <string name="profile_theme_label">Tema</string>
     <string name="profile_theme_value_system">Bawaan sistem</string>
     <string name="profile_theme_value_light">Terang</string>
@@ -89,6 +102,8 @@
 
     <!-- Hour picker -->
     <string name="profile_hour_picker_title">Waktu pengingat</string>
+    <string name="profile_quiet_start_picker_title">Mulai jam tenang</string>
+    <string name="profile_quiet_end_picker_title">Akhir jam tenang</string>
     <string name="profile_hour_picker_confirm">Selesai</string>
     <string name="profile_hour_picker_cancel">Batal</string>
     <string name="profile_time_value">%1$02d:00</string>

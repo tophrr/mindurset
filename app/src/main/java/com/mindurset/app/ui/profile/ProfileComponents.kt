@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -486,13 +489,18 @@ fun formatMonthYear(epochMillis: Long): String = Instant.ofEpochMilli(epochMilli
 fun formatMonth(year: Int, monthValue: Int): String =
     YearMonth.of(year, monthValue).atDay(1).format(monthYearFormatter())
 
-/** Hour-of-day picker backed by a real value, used by settings. */
+/** Hour-of-day picker backed by a real value, used for quiet-hours boundaries. */
 @Composable
-fun HourPickerDialog(initialHour: Int, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
+fun HourPickerDialog(
+    initialHour: Int,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    titleRes: Int = R.string.profile_hour_picker_title,
+) {
     var hour by remember { mutableFloatStateOf(initialHour.toFloat()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.profile_hour_picker_title)) },
+        title = { Text(stringResource(titleRes)) },
         text = {
             Column {
                 Text(
@@ -511,6 +519,44 @@ fun HourPickerDialog(initialHour: Int, onConfirm: (Int) -> Unit, onDismiss: () -
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(hour.roundToInt()) }) {
+                Text(stringResource(R.string.profile_hour_picker_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.profile_hour_picker_cancel))
+            }
+        },
+    )
+}
+
+/** 24-hour time picker for choosing the exact reminder hour and minute. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReminderTimePickerDialog(
+    initialHour: Int,
+    initialMinute: Int,
+    onConfirm: (hour: Int, minute: Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val pickerState = rememberTimePickerState(
+        initialHour = initialHour.coerceIn(0, 23),
+        initialMinute = initialMinute.coerceIn(0, 59),
+        is24Hour = true,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.profile_hour_picker_title)) },
+        text = {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                TimePicker(state = pickerState)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(pickerState.hour, pickerState.minute) }) {
                 Text(stringResource(R.string.profile_hour_picker_confirm))
             }
         },

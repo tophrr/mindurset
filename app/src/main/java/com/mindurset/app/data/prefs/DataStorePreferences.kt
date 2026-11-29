@@ -6,12 +6,14 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.mindurset.app.domain.model.MemoryPolicy
 import com.mindurset.app.domain.model.SessionInfo
 import com.mindurset.app.domain.repository.PreferencesStore
 import com.mindurset.app.domain.repository.SessionStore
+import com.mindurset.app.domain.usecase.IsQuietHour
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -35,6 +37,10 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
         val sessionIsLocalFallback = booleanPreferencesKey("session_is_local_fallback")
         val reminderEnabled = booleanPreferencesKey("reminder_enabled")
         val reminderHour = intPreferencesKey("reminder_hour")
+        val reminderMinute = intPreferencesKey("reminder_minute")
+        val quietStartHour = intPreferencesKey("quiet_start_hour")
+        val quietEndHour = intPreferencesKey("quiet_end_hour")
+        val lastReminderEpochDay = longPreferencesKey("last_reminder_epoch_day")
         val language = stringPreferencesKey("language")
         val theme = stringPreferencesKey("theme")
         val memoryEnabled = booleanPreferencesKey("memory_enabled")
@@ -89,6 +95,14 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
 
     override val reminderHour: Flow<Int> = store.data.map { it[Keys.reminderHour] ?: 19 }
 
+    override val reminderMinute: Flow<Int> = store.data.map { it[Keys.reminderMinute] ?: 0 }
+
+    override val quietStartHour: Flow<Int> = store.data.map { it[Keys.quietStartHour] ?: IsQuietHour.START_HOUR }
+
+    override val quietEndHour: Flow<Int> = store.data.map { it[Keys.quietEndHour] ?: IsQuietHour.END_HOUR }
+
+    override val lastReminderEpochDay: Flow<Long?> = store.data.map { it[Keys.lastReminderEpochDay] }
+
     override val language: Flow<String> = store.data.map { AppLocale.normalizeStoredLanguage(it[Keys.language]) }
 
     override val theme: Flow<String> = store.data.map { it[Keys.theme] ?: "system" }
@@ -111,6 +125,22 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
 
     override suspend fun setReminderHour(hour: Int) {
         store.edit { it[Keys.reminderHour] = hour.coerceIn(0, 23) }
+    }
+
+    override suspend fun setReminderMinute(minute: Int) {
+        store.edit { it[Keys.reminderMinute] = minute.coerceIn(0, 59) }
+    }
+
+    override suspend fun setQuietStartHour(hour: Int) {
+        store.edit { it[Keys.quietStartHour] = hour.coerceIn(0, 23) }
+    }
+
+    override suspend fun setQuietEndHour(hour: Int) {
+        store.edit { it[Keys.quietEndHour] = hour.coerceIn(0, 23) }
+    }
+
+    override suspend fun setLastReminderEpochDay(epochDay: Long) {
+        store.edit { it[Keys.lastReminderEpochDay] = epochDay }
     }
 
     override suspend fun setLanguage(language: String) {

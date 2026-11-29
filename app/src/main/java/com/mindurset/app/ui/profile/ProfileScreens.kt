@@ -1,8 +1,14 @@
 package com.mindurset.app.ui.profile
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +39,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,10 +59,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
 import com.mindurset.app.data.prefs.AppLocale
+import com.mindurset.app.data.reminder.ReminderNotifier
 import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.auth.ValidateCredentials
 import com.mindurset.app.ui.auth.AuthErrorBanner
@@ -641,9 +652,37 @@ fun ProfileEditScreen(onSaved: () -> Unit, onBack: () -> Unit) {
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onDataConsent: () -> Unit = onBack, onOpenMemory: () -> Unit = {}) {
     val container = LocalAppContainer.current
-    val vm: SettingsViewModel = viewModel { SettingsViewModel(container.preferencesStore) }
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val vm: SettingsViewModel = viewModel {
+        SettingsViewModel(
+            preferencesStore = container.preferencesStore,
+            reminderScheduler = container.reminderScheduler,
+        )
+    }
     val state by vm.uiState.collectAsStateWithLifecycle()
-    var showHourPicker by rememberSaveable { mutableStateOf(false) }
+    var showReminderTimePicker by rememberSaveable { mutableStateOf(false) }
+    var showQuietStartPicker by rememberSaveable { mutableStateOf(false) }
+    var showQuietEndPicker by rememberSaveable { mutableStateOf(false) }
+
+    val notificationPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            vm.onNotificationPermissionResult(granted)
+        }
+
+    LaunchedEffect(context) {
+        vm.syncPermissionStatus(ReminderNotifier.hasNotificationPermission(context))
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                vm.syncPermissionStatus(ReminderNotifier.hasNotificationPermission(context))
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -680,7 +719,17 @@ fun SettingsScreen(onBack: () -> Unit, onDataConsent: () -> Unit = onBack, onOpe
                         )
                         Switch(
                             checked = state.reminderEnabled,
-                            onCheckedChange = vm::setReminderEnabled,
+                            onCheckedChange = { checked ->
+                                if (!checked) {
+                                    vm.onReminderToggleRequested(enabled = false, hasPermission = true)
+                                } else if (ReminderNotifier.hasNotificationPermission(context)) {
+                                    vm.onReminderToggleRequested(enabled = true, hasPermission = true)
+                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    vm.onNotificationPermissionResult(false)
+                                }
+                            },
                             colors = appSwitchColors(),
                         )
                     }
@@ -692,20 +741,79 @@ fun SettingsScreen(onBack: () -> Unit, onDataConsent: () -> Unit = onBack, onOpe
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { showHourPicker = true }
-                            .padding(vertical = 6.dp),
+                            .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = stringResource(R.string.profile_reminder_time),
+                            text = stringResource(R.string.profile_reminder_permission_label),
                             modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = NavyInk,
                         )
+                        val permissionLabelRes =
+                            when (state.permissionStatus) {
+                                NotificationPermissionStatus.GRANTED ->
+                                    R.string.profile_reminder_permission_granted
+
+                                NotificationPermissionStatus.NOT_GRANTED ->
+                                    R.string.profile_reminder_permission_needed
+
+                                NotificationPermissionStatus.DENIED ->
+                                    R.string.profile_reminder_permission_denied_status
+                            }
                         Text(
-                            text = stringResource(R.string.profile_time_value, state.reminderHour),
+                            text = stringResource(permissionLabelRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (state.permissionStatus == NotificationPermissionStatus.DENIED) {
+                                DangerRed
+                            } else {
+                                MutedGray
+                            },
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    if (state.showPermissionDeniedExplanation) {
+                        Text(
+                            text = stringResource(R.string.profile_reminder_permission_denied_reason),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DangerRed,
+                        )
+                        OutlinedButton(
+                            onClick = { openAppNotificationSettings(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.profile_reminder_open_settings))
+                        }
+                    }
+                    SettingsTimeRow(
+                        label = stringResource(R.string.profile_reminder_time),
+                        value = stringResource(
+                            R.string.profile_time_hm_value,
+                            state.reminderHour,
+                            state.reminderMinute,
+                        ),
+                        onClick = { showReminderTimePicker = true },
+                    )
+                    SettingsTimeRow(
+                        label = stringResource(R.string.profile_quiet_start_label),
+                        value = stringResource(R.string.profile_time_value, state.quietStartHour),
+                        onClick = { showQuietStartPicker = true },
+                    )
+                    SettingsTimeRow(
+                        label = stringResource(R.string.profile_quiet_end_label),
+                        value = stringResource(R.string.profile_time_value, state.quietEndHour),
+                        onClick = { showQuietEndPicker = true },
+                    )
+                    Text(
+                        text = stringResource(R.string.profile_reminder_quiet_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedGray,
+                    )
+                    if (state.reminderEnabled && state.isReminderInQuietHours) {
+                        Text(
+                            text = stringResource(R.string.profile_reminder_in_quiet_warning),
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
@@ -803,16 +911,73 @@ fun SettingsScreen(onBack: () -> Unit, onDataConsent: () -> Unit = onBack, onOpe
         }
     }
 
-    if (showHourPicker) {
-        HourPickerDialog(
+    if (showReminderTimePicker) {
+        ReminderTimePickerDialog(
             initialHour = state.reminderHour,
-            onConfirm = {
-                showHourPicker = false
-                vm.setReminderHour(it)
+            initialMinute = state.reminderMinute,
+            onConfirm = { hour, minute ->
+                showReminderTimePicker = false
+                vm.setReminderTime(hour, minute)
             },
-            onDismiss = { showHourPicker = false },
+            onDismiss = { showReminderTimePicker = false },
         )
     }
+
+    if (showQuietStartPicker) {
+        HourPickerDialog(
+            initialHour = state.quietStartHour,
+            titleRes = R.string.profile_quiet_start_picker_title,
+            onConfirm = {
+                showQuietStartPicker = false
+                vm.setQuietStartHour(it)
+            },
+            onDismiss = { showQuietStartPicker = false },
+        )
+    }
+
+    if (showQuietEndPicker) {
+        HourPickerDialog(
+            initialHour = state.quietEndHour,
+            titleRes = R.string.profile_quiet_end_picker_title,
+            onConfirm = {
+                showQuietEndPicker = false
+                vm.setQuietEndHour(it)
+            },
+            onDismiss = { showQuietEndPicker = false },
+        )
+    }
+}
+
+@Composable
+private fun SettingsTimeRow(label: String, value: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+            color = NavyInk,
+        )
+        Text(
+            text = value,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+private fun openAppNotificationSettings(context: Context) {
+    val intent =
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    context.startActivity(intent)
 }
 
 @Composable

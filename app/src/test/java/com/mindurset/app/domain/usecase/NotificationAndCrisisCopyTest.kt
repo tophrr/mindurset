@@ -63,6 +63,29 @@ class NotificationAndCrisisCopyTest {
         }
     }
 
+    @Test
+    fun `reminder notification and quiet-hours copy is generic, non-punitive, and translated`() {
+        val resDir = listOf(File("src/main/res"), File("app/src/main/res")).first { it.isDirectory }
+        val en = parseStrings(File(resDir, "values/strings_profile.xml"))
+        val id = parseStrings(File(resDir, "values-in/strings_profile.xml"))
+
+        assertEquals("A moment to check in, if you want one", en["reminder_notification_body"])
+
+        listOf(
+            "reminder_notification_body",
+            "profile_reminder_quiet_note",
+            "profile_reminder_permission_denied_reason",
+        ).forEach { key ->
+            val enValue = en[key]?.trim().orEmpty()
+            val idValue = id[key]?.trim().orEmpty()
+            assertTrue("missing or blank English string for $key", enValue.isNotEmpty())
+            assertTrue("missing or blank Indonesian string for $key", idValue.isNotEmpty())
+            assertNotEquals("Indonesian string for $key must not equal English", enValue, idValue)
+            assertTrue("punitive copy in English $key: $enValue", DraftNotificationText.isNonPunitive(enValue))
+            assertTrue("punitive copy in Indonesian $key: $idValue", DraftNotificationText.isNonPunitive(idValue))
+        }
+    }
+
     private fun parseStrings(file: File): Map<String, String> {
         val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
         val nodes = doc.getElementsByTagName("string")
