@@ -11,10 +11,12 @@
 // guardrail rejections return a contract-valid 200 with
 // model_version "guardrail-signpost-v1".
 
+import { handleMirrorRequest, type MirrorEnv } from "./mirror";
 import { health, runGeneration, runReframeStream, type Env, type GenerationKind } from "./pipeline";
 
 export type { GenerationResponse } from "./contract";
 export type { StreamEvent, StreamSource } from "./stream";
+export type WorkerEnv = Env & MirrorEnv;
 
 function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -47,7 +49,7 @@ function generationKind(pathname: string): GenerationKind | null {
 }
 
 export default {
-  async fetch(request: Request, env: Env = {}): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv = {}): Promise<Response> {
     const { pathname } = new URL(request.url);
     const method = request.method.toUpperCase();
 
@@ -57,6 +59,26 @@ export default {
         : json({ error: "method_not_allowed" }, 405);
     }
 
+    if (pathname === "/v1/mirror/summary") {
+      return method === "POST"
+        ? handleMirrorRequest("summary", request, {
+            MIRROR: env.MIRROR,
+            FIREBASE_PROJECT_ID: env.FIREBASE_PROJECT_ID,
+          })
+        : json({ error: "method_not_allowed" }, 405);
+    }
+
+    if (pathname === "/v1/mirror/backup") {
+      return method === "PUT"
+        ? handleMirrorRequest("backup", request, {
+            MIRROR: env.MIRROR,
+            FIREBASE_PROJECT_ID: env.FIREBASE_PROJECT_ID,
+          })
+        : json({ error: "method_not_allowed" }, 405);
+    }
+
+    const { MIRROR: _mirror, FIREBASE_PROJECT_ID: _projectId, ...generationEnv } = env;
+
     const isStreamReframe = pathname === "/v1/reframe/stream";
     const kind = isStreamReframe ? null : generationKind(pathname);
     if (isStreamReframe || kind !== null) {
@@ -64,7 +86,7 @@ export default {
         return json({ error: "method_not_allowed" }, 405);
       }
 
-      const limiter = env.RATE_LIMITER;
+      const limiter = generationEnv.RATE_LIMITER;
       if (limiter) {
         const { success } = await limiter.limit({ key: rateLimitKey(request) });
         if (!success) {
@@ -80,7 +102,7 @@ export default {
       }
 
       if (isStreamReframe || kind === null) {
-        return new Response(runReframeStream(body, env), {
+        return new Response(runReframeStream(body, generationEnv), {
           status: 200,
           headers: {
             "content-type": "application/x-ndjson",
@@ -89,7 +111,7 @@ export default {
         });
       }
 
-      return json(await runGeneration(kind, body, env));
+      return json(await runGeneration(kind, body, generationEnv));
     }
 
     return json({ error: "not_found" }, 404);
