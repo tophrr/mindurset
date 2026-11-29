@@ -16,9 +16,8 @@ import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.usecase.EvaluateTriage
 import com.mindurset.app.safety.AsqFlow
 import com.mindurset.app.safety.RiskScreening
+import com.mindurset.app.ui.common.DraftDebouncer
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -85,14 +84,12 @@ class CheckInViewModel(
     /** Set when a save was refused because no consent row exists for this person. */
     val needsConsent: StateFlow<Boolean> = _needsConsent.asStateFlow()
 
-    private var draftSaveJob: Job? = null
-    private var draftDirty = false
-    private var draftSaved = false
+    private val draftDebouncer = DraftDebouncer(scope, DRAFT_DEBOUNCE_MILLIS)
 
     init {
         scope.launch {
             val draft = draftStore.load(clock())
-            if (draft != null && !draftDirty && !draftSaved) {
+            if (draft != null && draftDebouncer.canRestore()) {
                 _emotion.value = draft.emotion ?: initialEmotion
                 _intensity.value = draft.intensity.coerceIn(MIN_INTENSITY, MAX_INTENSITY)
                 _note.value = draft.note
@@ -124,12 +121,7 @@ class CheckInViewModel(
     }
 
     private fun onDraftChanged() {
-        draftDirty = true
-        draftSaved = false
-        draftSaveJob?.cancel()
-        draftSaveJob = scope.launch {
-            delay(DRAFT_DEBOUNCE_MILLIS)
-            if (draftSaved) return@launch
+        draftDebouncer.schedule {
             val currentEmotion = _emotion.value
             val currentIntensity = _intensity.value
             val currentNote = _note.value
@@ -149,10 +141,7 @@ class CheckInViewModel(
     }
 
     private suspend fun clearDraft() {
-        draftSaved = true
-        draftSaveJob?.cancel()
-        draftSaveJob = null
-        draftStore.clear()
+        draftDebouncer.clear { draftStore.clear() }
     }
 
     /** Inserts the check-in for the signed-in user, then runs [onSaved] on the main thread. */
@@ -312,7 +301,7 @@ class CheckInViewModel(
     companion object {
         const val MIN_INTENSITY = CheckInDraft.MIN_INTENSITY
         const val MAX_INTENSITY = CheckInDraft.MAX_INTENSITY
-        const val DRAFT_DEBOUNCE_MILLIS = 300L
+        const val DRAFT_DEBOUNCE_MILLIS = DraftDebouncer.DEFAULT_DEBOUNCE_MILLIS
         private const val DEFAULT_INTENSITY = CheckInDraft.DEFAULT_INTENSITY
         private const val TRIGGER_CHECK_IN_NOTE = "checkin_note"
         private const val TRIGGER_ASQ_POSITIVE = "asq_positive"

@@ -37,7 +37,7 @@ data class CheckInDraft(
         const val MIN_INTENSITY = 1
         const val MAX_INTENSITY = 10
         const val DEFAULT_INTENSITY = 5
-        const val MAX_AGE_MILLIS = 7L * 24 * 60 * 60 * 1000
+        const val MAX_AGE_MILLIS = DRAFT_MAX_AGE_MILLIS
 
         private const val KEY_EMOTION = "emotion"
         private const val KEY_INTENSITY = "intensity"
@@ -76,8 +76,7 @@ data class CheckInDraft(
 }
 
 /** Returns true when a draft timestamp is older than 7 days relative to [nowMillis]. */
-fun isCheckInDraftExpired(updatedAtMillis: Long, nowMillis: Long): Boolean =
-    nowMillis - updatedAtMillis > CheckInDraft.MAX_AGE_MILLIS
+fun isCheckInDraftExpired(updatedAtMillis: Long, nowMillis: Long): Boolean = isDraftExpired(updatedAtMillis, nowMillis)
 
 /** Local store for an in-progress check-in draft. */
 interface CheckInDraftStore {
