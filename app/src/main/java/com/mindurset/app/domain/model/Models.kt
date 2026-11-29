@@ -26,6 +26,8 @@ data class UserAccount(
     val isAnonymous: Boolean = false,
     val emailVerified: Boolean = false,
     val isLocalFallback: Boolean = false,
+    /** Name from the identity provider (a Google account carries one); null for anonymous or email-only. */
+    val displayName: String? = null,
 )
 
 data class UserProfile(
@@ -43,4 +45,6 @@ data class SessionInfo(
     val isAnonymous: Boolean = false,
     val emailVerified: Boolean = false,
     val isLocalFallback: Boolean = false,
+    /** Name from the identity provider (a Google account carries one); null for anonymous or email-only. */
+    val displayName: String? = null,
 )

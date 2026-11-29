@@ -35,6 +35,7 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
         val sessionIsAnonymous = booleanPreferencesKey("session_is_anonymous")
         val sessionEmailVerified = booleanPreferencesKey("session_email_verified")
         val sessionIsLocalFallback = booleanPreferencesKey("session_is_local_fallback")
+        val sessionDisplayName = stringPreferencesKey("session_display_name")
         val reminderEnabled = booleanPreferencesKey("reminder_enabled")
         val reminderHour = intPreferencesKey("reminder_hour")
         val reminderMinute = intPreferencesKey("reminder_minute")
@@ -64,6 +65,7 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
                     isAnonymous = prefs[Keys.sessionIsAnonymous] ?: false,
                     emailVerified = prefs[Keys.sessionEmailVerified] ?: false,
                     isLocalFallback = prefs[Keys.sessionIsLocalFallback] ?: false,
+                    displayName = prefs[Keys.sessionDisplayName]?.takeIf { it.isNotBlank() },
                 )
             }
         }
@@ -77,6 +79,12 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
             prefs[Keys.sessionIsAnonymous] = session.isAnonymous
             prefs[Keys.sessionEmailVerified] = session.emailVerified
             prefs[Keys.sessionIsLocalFallback] = session.isLocalFallback
+            val displayName = session.displayName
+            if (displayName.isNullOrBlank()) {
+                prefs.remove(Keys.sessionDisplayName)
+            } else {
+                prefs[Keys.sessionDisplayName] = displayName
+            }
             prefs[Keys.explicitSignOut] = false
         }
     }
@@ -88,6 +96,7 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
             prefs.remove(Keys.sessionIsAnonymous)
             prefs.remove(Keys.sessionEmailVerified)
             prefs.remove(Keys.sessionIsLocalFallback)
+            prefs.remove(Keys.sessionDisplayName)
         }
     }
 

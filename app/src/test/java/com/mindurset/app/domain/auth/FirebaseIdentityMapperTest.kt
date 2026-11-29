@@ -113,4 +113,38 @@ class FirebaseIdentityMapperTest {
             FirebaseIdentityMapper.mapFirebaseErrorCode("ANY", isFirebaseUnavailable = true),
         )
     }
+
+    @Test
+    fun `carries the provider display name through to the session`() {
+        val snapshot = AuthIdentitySnapshot(
+            uid = "fb-uid-google",
+            email = "someone@example.com",
+            isAnonymous = false,
+            emailVerified = true,
+            createdAtMillis = 1_700_000_000_000L,
+            displayName = "  Christopher Gijoh  ",
+        )
+
+        val account = FirebaseIdentityMapper.toUserAccount(snapshot, fallbackCreatedAt = 0L)!!
+        val session = FirebaseIdentityMapper.toSessionInfo(account)
+
+        assertEquals("Christopher Gijoh", session.displayName)
+    }
+
+    @Test
+    fun `a blank display name becomes null so the email stays the fallback`() {
+        val snapshot = AuthIdentitySnapshot(
+            uid = "fb-uid-email",
+            email = "someone@example.com",
+            isAnonymous = false,
+            emailVerified = false,
+            createdAtMillis = null,
+            displayName = "   ",
+        )
+
+        val account = FirebaseIdentityMapper.toUserAccount(snapshot, fallbackCreatedAt = 5L)!!
+
+        assertNull(account.displayName)
+        assertNull(FirebaseIdentityMapper.toSessionInfo(account).displayName)
+    }
 }

@@ -13,6 +13,7 @@ data class AuthIdentitySnapshot(
     val isAnonymous: Boolean,
     val emailVerified: Boolean,
     val createdAtMillis: Long?,
+    val displayName: String? = null,
 )
 
 enum class AuthErrorCode {
@@ -53,6 +54,7 @@ object FirebaseIdentityMapper {
             isAnonymous = snapshot.isAnonymous,
             emailVerified = snapshot.emailVerified,
             isLocalFallback = false,
+            displayName = snapshot.displayName?.trim()?.takeIf { it.isNotEmpty() },
         )
     }
 
@@ -62,6 +64,7 @@ object FirebaseIdentityMapper {
         isAnonymous = account.isAnonymous,
         emailVerified = account.emailVerified,
         isLocalFallback = account.isLocalFallback,
+        displayName = account.displayName,
     )
 
     fun chooseFirstRunStrategy(isFirebaseAvailable: Boolean, hasNetwork: Boolean): FirstRunIdentityChoice =

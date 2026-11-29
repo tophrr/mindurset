@@ -126,6 +126,7 @@ class ProfileViewModel(
                             signedOut = false,
                             displayName =
                             profile?.displayName?.takeIf { it.isNotBlank() }
+                                ?: session.displayName?.takeIf { it.isNotBlank() }
                                 ?: session.email.substringBefore('@'),
                             email = session.email,
                             isAnonymous = session.isAnonymous,
