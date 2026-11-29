@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.mindurset.app.R
+import com.mindurset.app.domain.auth.AuthErrorCode
 import com.mindurset.app.domain.auth.ValidateCredentials
 import com.mindurset.app.ui.theme.AppIcons
 
@@ -49,7 +50,35 @@ import com.mindurset.app.ui.theme.AppIcons
 object AuthErrors {
     const val INVALID_CREDENTIALS = "auth_invalid_credentials"
     const val EMAIL_TAKEN = "auth_email_taken"
+    const val CREDENTIAL_IN_USE = "auth_credential_in_use"
+    const val WEAK_PASSWORD = "auth_weak_password"
+    const val NETWORK = "auth_network"
+    const val PROVIDER_DISABLED = "auth_provider_disabled"
+    const val FIREBASE_UNAVAILABLE = "auth_firebase_unavailable"
     const val GENERIC = "auth_generic"
+
+    fun fromCode(code: AuthErrorCode): String = when (code) {
+        AuthErrorCode.INVALID_CREDENTIALS,
+        AuthErrorCode.USER_NOT_FOUND,
+        -> INVALID_CREDENTIALS
+
+        AuthErrorCode.EMAIL_ALREADY_IN_USE -> EMAIL_TAKEN
+
+        AuthErrorCode.CREDENTIAL_ALREADY_IN_USE -> CREDENTIAL_IN_USE
+
+        AuthErrorCode.WEAK_PASSWORD -> WEAK_PASSWORD
+
+        AuthErrorCode.NETWORK_UNAVAILABLE -> NETWORK
+
+        AuthErrorCode.PROVIDER_DISABLED -> PROVIDER_DISABLED
+
+        AuthErrorCode.FIREBASE_UNAVAILABLE -> FIREBASE_UNAVAILABLE
+
+        AuthErrorCode.RECENT_LOGIN_REQUIRED,
+        AuthErrorCode.CANCELLED,
+        AuthErrorCode.UNKNOWN,
+        -> GENERIC
+    }
 }
 
 /**
@@ -65,6 +94,11 @@ fun authErrorRes(key: String): Int = when (key) {
     ValidateCredentials.ERROR_PASSWORD_MISMATCH -> R.string.auth_error_password_mismatch
     AuthErrors.INVALID_CREDENTIALS -> R.string.auth_error_invalid_credentials
     AuthErrors.EMAIL_TAKEN -> R.string.auth_error_email_taken
+    AuthErrors.CREDENTIAL_IN_USE -> R.string.auth_error_credential_in_use
+    AuthErrors.WEAK_PASSWORD -> R.string.auth_error_weak_password
+    AuthErrors.NETWORK -> R.string.auth_error_network
+    AuthErrors.PROVIDER_DISABLED -> R.string.auth_error_provider_disabled
+    AuthErrors.FIREBASE_UNAVAILABLE -> R.string.auth_error_firebase_unavailable
     else -> R.string.auth_error_generic
 }
 

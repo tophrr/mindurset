@@ -15,12 +15,25 @@
 
     <!-- Register -->
     <string name="auth_register_title">Buat akun Anda</string>
-    <string name="auth_register_subtitle">Akun Anda hanya tersimpan di perangkat ini. Kata sandi tidak pernah keluar dari perangkat.</string>
+    <string name="auth_register_subtitle">Hubungkan email dan kata sandi untuk menyiapkan profil lokalmu bagi cadangan di masa depan tanpa kehilangan catatan apa pun.</string>
     <string name="auth_confirm_password_label">Konfirmasi kata sandi</string>
     <string name="auth_create_account_action">Buat akun</string>
     <string name="auth_creating_account">Sedang membuat akun…</string>
     <string name="auth_have_account_prompt">Sudah punya akun?</string>
     <string name="auth_back_to_login">Kembali ke halaman masuk</string>
+
+    <!-- Google & password reset -->
+    <string name="auth_sign_in_google">Lanjutkan dengan Google</string>
+    <string name="auth_forgot_password">Lupa kata sandi?</string>
+    <string name="auth_reset_title">Atur ulang kata sandi</string>
+    <string name="auth_reset_subtitle">Masukkan email akun Anda dan kami akan mengirimkan tautan pengaturan ulang kata sandi.</string>
+    <string name="auth_reset_send">Kirim tautan</string>
+    <string name="auth_reset_sent">Email atur ulang kata sandi telah dikirim. Periksa kotak masuk Anda.</string>
+
+    <!-- Offline first-run notice -->
+    <string name="auth_offline_first_run_title">Menggunakan mode lokal</string>
+    <string name="auth_offline_first_run_message">Perangkat sedang offline, sehingga Mind-Ur-Set membuat akun lokal di ponsel ini. Semua fitur tetap berjalan dan Anda dapat menghubungkan akun nanti lewat Profil.</string>
+    <string name="auth_offline_first_run_ok">Mengerti</string>
 
     <!-- Validation + form errors -->
     <string name="auth_error_email_empty">Masukkan alamat email Anda.</string>
@@ -30,5 +43,10 @@
     <string name="auth_error_password_mismatch">Kata sandi tidak cocok.</string>
     <string name="auth_error_invalid_credentials">Email atau kata sandi salah.</string>
     <string name="auth_error_email_taken">Email ini sudah terdaftar.</string>
+    <string name="auth_error_credential_in_use">Email atau akun Google ini sudah dipakai oleh akun lain. Untuk menjaga datamu, dua akun tidak pernah digabung secara otomatis.</string>
+    <string name="auth_error_weak_password">Gunakan kata sandi yang lebih kuat (minimal %1$d karakter).</string>
+    <string name="auth_error_network">Tidak ada koneksi internet. Data lokal Anda tetap aman; silakan coba lagi saat terhubung.</string>
+    <string name="auth_error_provider_disabled">Metode masuk ini belum diaktifkan di konsol proyek Firebase.</string>
+    <string name="auth_error_firebase_unavailable">Layanan akun tidak tersedia di perangkat ini. Anda tetap bisa memakai akun lokal.</string>
     <string name="auth_error_generic">Terjadi kesalahan. Silakan coba lagi.</string>
 </resources>

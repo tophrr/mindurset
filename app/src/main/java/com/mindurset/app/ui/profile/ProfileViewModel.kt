@@ -2,6 +2,10 @@ package com.mindurset.app.ui.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindurset.app.domain.auth.AuthErrorCode
+import com.mindurset.app.domain.auth.AuthResult
+import com.mindurset.app.domain.auth.FirebaseIdentityMapper
+import com.mindurset.app.domain.auth.ValidateCredentials
 import com.mindurset.app.domain.model.CheckIn
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.repository.AuthRepository
@@ -11,6 +15,7 @@ import com.mindurset.app.domain.repository.ProfileRepository
 import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.usecase.BuildMoodInsights
 import com.mindurset.app.domain.usecase.MoodInsights
+import com.mindurset.app.ui.auth.AuthErrors
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,11 +25,35 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+
+enum class ProfileAccountNotice {
+    UPGRADED,
+    VERIFICATION_SENT,
+    STILL_UNVERIFIED,
+    RESET_SENT,
+}
+
+data class AccountSectionState(
+    val busy: Boolean = false,
+    val errorKey: String? = null,
+    val errorDetail: String? = null,
+    val notice: ProfileAccountNotice? = null,
+    val showLinkEmailDialog: Boolean = false,
+    val linkEmail: String = "",
+    val linkPassword: String = "",
+    val linkConfirm: String = "",
+    val linkEmailErrorKey: String? = null,
+    val linkPasswordErrorKey: String? = null,
+    val linkConfirmErrorKey: String? = null,
+    val linkFormErrorKey: String? = null,
+    val linkFormErrorDetail: String? = null,
+)
 
 /** Everything the profile screen shows, derived from the live session, Room and check-ins. */
 data class ProfileUiState(
@@ -32,6 +61,9 @@ data class ProfileUiState(
     val signedOut: Boolean = false,
     val displayName: String = "",
     val email: String = "",
+    val isAnonymous: Boolean = false,
+    val emailVerified: Boolean = false,
+    val isLocalFallback: Boolean = false,
     val joinedAt: Long? = null,
     val year: Int = 0,
     val monthValue: Int = 0,
@@ -40,6 +72,7 @@ data class ProfileUiState(
     val weeklyTrend: MoodInsights = MoodInsights.empty(BuildMoodInsights.WEEKLY_WINDOW_DAYS),
     val breakdownWindowDays: Int = BuildMoodInsights.WEEKLY_WINDOW_DAYS,
     val breakdown: MoodInsights = MoodInsights.empty(BuildMoodInsights.WEEKLY_WINDOW_DAYS),
+    val account: AccountSectionState = AccountSectionState(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,6 +89,7 @@ class ProfileViewModel(
     val loggedOut: StateFlow<Boolean> = _loggedOut.asStateFlow()
 
     private val selectedBreakdownWindow = MutableStateFlow(BuildMoodInsights.WEEKLY_WINDOW_DAYS)
+    private val accountState = MutableStateFlow(AccountSectionState())
 
     private val today: LocalDate = Instant.ofEpochMilli(clock.millis()).atZone(clock.zone).toLocalDate()
 
@@ -85,7 +119,8 @@ class ProfileViewModel(
                         profileRepository.observe(session.userId),
                         checkInRepository.observeRecent(session.userId, observeSinceMillis),
                         selectedBreakdownWindow,
-                    ) { profile, checkIns, windowDays ->
+                        accountState,
+                    ) { profile, checkIns, windowDays, account ->
                         ProfileUiState(
                             loading = false,
                             signedOut = false,
@@ -93,6 +128,9 @@ class ProfileViewModel(
                             profile?.displayName?.takeIf { it.isNotBlank() }
                                 ?: session.email.substringBefore('@'),
                             email = session.email,
+                            isAnonymous = session.isAnonymous,
+                            emailVerified = session.emailVerified,
+                            isLocalFallback = session.isLocalFallback,
                             joinedAt = profile?.joinedAt,
                             year = month.year,
                             monthValue = month.monthValue,
@@ -110,6 +148,7 @@ class ProfileViewModel(
                                 windowDays = windowDays,
                                 clock = clock,
                             ),
+                            account = account,
                         )
                     }
                 }
@@ -134,6 +173,251 @@ class ProfileViewModel(
         }
     }
 
+    fun openLinkEmailDialog() {
+        accountState.update {
+            it.copy(
+                showLinkEmailDialog = true,
+                linkEmailErrorKey = null,
+                linkPasswordErrorKey = null,
+                linkConfirmErrorKey = null,
+                linkFormErrorKey = null,
+                linkFormErrorDetail = null,
+                errorKey = null,
+                errorDetail = null,
+                notice = null,
+            )
+        }
+    }
+
+    fun dismissLinkEmailDialog() {
+        accountState.update { it.copy(showLinkEmailDialog = false) }
+    }
+
+    fun onLinkEmailChange(value: String) {
+        accountState.update {
+            it.copy(linkEmail = value, linkEmailErrorKey = null, linkFormErrorKey = null, linkFormErrorDetail = null)
+        }
+    }
+
+    fun onLinkPasswordChange(value: String) {
+        accountState.update {
+            it.copy(
+                linkPassword = value,
+                linkPasswordErrorKey = null,
+                linkConfirmErrorKey = null,
+                linkFormErrorKey = null,
+                linkFormErrorDetail = null,
+            )
+        }
+    }
+
+    fun onLinkConfirmChange(value: String) {
+        accountState.update {
+            it.copy(
+                linkConfirm = value,
+                linkConfirmErrorKey = null,
+                linkFormErrorKey = null,
+                linkFormErrorDetail = null,
+            )
+        }
+    }
+
+    fun submitEmailUpgrade() {
+        val current = accountState.value
+        if (current.busy) return
+        val validation = ValidateCredentials.forRegister(current.linkEmail, current.linkPassword, current.linkConfirm)
+        if (!validation.isValid) {
+            accountState.update {
+                it.copy(
+                    linkEmailErrorKey = validation.errors[ValidateCredentials.Field.EMAIL],
+                    linkPasswordErrorKey = validation.errors[ValidateCredentials.Field.PASSWORD],
+                    linkConfirmErrorKey = validation.errors[ValidateCredentials.Field.CONFIRM],
+                )
+            }
+            return
+        }
+
+        accountState.update {
+            it.copy(busy = true, linkFormErrorKey = null, linkFormErrorDetail = null, notice = null)
+        }
+        viewModelScope.launch {
+            when (val result = authRepository.upgradeWithEmail(current.linkEmail.trim(), current.linkPassword)) {
+                is AuthResult.Success -> {
+                    sessionStore.signIn(FirebaseIdentityMapper.toSessionInfo(result.value))
+                    accountState.update {
+                        it.copy(
+                            busy = false,
+                            showLinkEmailDialog = false,
+                            linkPassword = "",
+                            linkConfirm = "",
+                            notice = ProfileAccountNotice.UPGRADED,
+                        )
+                    }
+                }
+
+                is AuthResult.Failure -> {
+                    when (result.code) {
+                        AuthErrorCode.EMAIL_ALREADY_IN_USE,
+                        AuthErrorCode.CREDENTIAL_ALREADY_IN_USE,
+                        -> {
+                            accountState.update {
+                                it.copy(busy = false, linkFormErrorKey = AuthErrors.CREDENTIAL_IN_USE)
+                            }
+                        }
+
+                        AuthErrorCode.WEAK_PASSWORD -> {
+                            accountState.update {
+                                it.copy(busy = false, linkPasswordErrorKey = AuthErrors.WEAK_PASSWORD)
+                            }
+                        }
+
+                        else -> {
+                            accountState.update {
+                                it.copy(
+                                    busy = false,
+                                    linkFormErrorKey = AuthErrors.fromCode(result.code),
+                                    linkFormErrorDetail = if (result.code == AuthErrorCode.PROVIDER_DISABLED) {
+                                        result.detailCode
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun upgradeWithGoogle(idToken: String) {
+        if (accountState.value.busy) return
+        accountState.update { it.copy(busy = true, errorKey = null, errorDetail = null, notice = null) }
+        viewModelScope.launch {
+            when (val result = authRepository.upgradeWithGoogle(idToken)) {
+                is AuthResult.Success -> {
+                    sessionStore.signIn(FirebaseIdentityMapper.toSessionInfo(result.value))
+                    accountState.update { it.copy(busy = false, notice = ProfileAccountNotice.UPGRADED) }
+                }
+
+                is AuthResult.Failure -> {
+                    accountState.update {
+                        it.copy(
+                            busy = false,
+                            errorKey = AuthErrors.fromCode(result.code),
+                            errorDetail = if (result.code == AuthErrorCode.PROVIDER_DISABLED) {
+                                result.detailCode
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun reportGoogleError(code: AuthErrorCode, detailCode: String?) {
+        if (code == AuthErrorCode.CANCELLED) return
+        accountState.update {
+            it.copy(
+                errorKey = AuthErrors.fromCode(code),
+                errorDetail = if (code == AuthErrorCode.PROVIDER_DISABLED) detailCode else null,
+                notice = null,
+            )
+        }
+    }
+
+    fun resendVerificationEmail() {
+        if (accountState.value.busy) return
+        accountState.update { it.copy(busy = true, errorKey = null, errorDetail = null, notice = null) }
+        viewModelScope.launch {
+            when (val result = authRepository.sendEmailVerification()) {
+                is AuthResult.Success -> {
+                    accountState.update { it.copy(busy = false, notice = ProfileAccountNotice.VERIFICATION_SENT) }
+                }
+
+                is AuthResult.Failure -> {
+                    accountState.update {
+                        it.copy(
+                            busy = false,
+                            errorKey = AuthErrors.fromCode(result.code),
+                            errorDetail = if (result.code == AuthErrorCode.PROVIDER_DISABLED) {
+                                result.detailCode
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun refreshVerificationStatus() {
+        if (accountState.value.busy) return
+        accountState.update { it.copy(busy = true, errorKey = null, errorDetail = null, notice = null) }
+        viewModelScope.launch {
+            when (val result = authRepository.reloadIdentity()) {
+                is AuthResult.Success -> {
+                    val refreshed = result.value
+                    if (refreshed != null) {
+                        sessionStore.signIn(FirebaseIdentityMapper.toSessionInfo(refreshed))
+                        accountState.update {
+                            it.copy(
+                                busy = false,
+                                notice = if (refreshed.emailVerified) null else ProfileAccountNotice.STILL_UNVERIFIED,
+                            )
+                        }
+                    } else {
+                        accountState.update { it.copy(busy = false) }
+                    }
+                }
+
+                is AuthResult.Failure -> {
+                    accountState.update {
+                        it.copy(
+                            busy = false,
+                            errorKey = AuthErrors.fromCode(result.code),
+                            errorDetail = if (result.code == AuthErrorCode.PROVIDER_DISABLED) {
+                                result.detailCode
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun sendPasswordResetForCurrentUser() {
+        val email = uiState.value.email
+        if (accountState.value.busy || email.isBlank()) return
+        accountState.update { it.copy(busy = true, errorKey = null, errorDetail = null, notice = null) }
+        viewModelScope.launch {
+            when (val result = authRepository.sendPasswordReset(email)) {
+                is AuthResult.Success -> {
+                    accountState.update { it.copy(busy = false, notice = ProfileAccountNotice.RESET_SENT) }
+                }
+
+                is AuthResult.Failure -> {
+                    accountState.update {
+                        it.copy(
+                            busy = false,
+                            errorKey = AuthErrors.fromCode(result.code),
+                            errorDetail = if (result.code == AuthErrorCode.PROVIDER_DISABLED) {
+                                result.detailCode
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Signs out for real. When [deleteLocalData] is true the account row and all of
      * its journal/check-in/profile data are deleted first; otherwise the data stays.
@@ -144,7 +428,10 @@ class ProfileViewModel(
             if (deleteLocalData && session != null) {
                 authRepository.deleteAccount(session.userId)
                 preferencesStore.setMemoryNote(session.userId, "")
+            } else if (session != null && !session.isAnonymous) {
+                authRepository.signOutRemote()
             }
+            preferencesStore.setExplicitSignOut(true)
             sessionStore.signOut()
             _loggedOut.value = true
         }

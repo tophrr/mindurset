@@ -15,12 +15,25 @@
 
     <!-- Register -->
     <string name="auth_register_title">Create your account</string>
-    <string name="auth_register_subtitle">Your account is stored only on this device. No password ever leaves it.</string>
+    <string name="auth_register_subtitle">Link an email and password to keep your local profile ready for future backup without losing any entries.</string>
     <string name="auth_confirm_password_label">Confirm password</string>
     <string name="auth_create_account_action">Create account</string>
     <string name="auth_creating_account">Creating account…</string>
     <string name="auth_have_account_prompt">Already have an account?</string>
     <string name="auth_back_to_login">Back to sign in</string>
+
+    <!-- Google & password reset -->
+    <string name="auth_sign_in_google">Continue with Google</string>
+    <string name="auth_forgot_password">Forgot password?</string>
+    <string name="auth_reset_title">Reset your password</string>
+    <string name="auth_reset_subtitle">Enter your account email and we will send a password reset link.</string>
+    <string name="auth_reset_send">Send reset link</string>
+    <string name="auth_reset_sent">Password reset email sent. Check your inbox.</string>
+
+    <!-- Offline first-run notice -->
+    <string name="auth_offline_first_run_title">Using local mode</string>
+    <string name="auth_offline_first_run_message">You are offline right now, so Mind-Ur-Set created a local account on this phone. Everything works offline and you can link an account later from Profile.</string>
+    <string name="auth_offline_first_run_ok">Got it</string>
 
     <!-- Validation + form errors -->
     <string name="auth_error_email_empty">Enter your email address.</string>
@@ -30,5 +43,10 @@
     <string name="auth_error_password_mismatch">The passwords do not match.</string>
     <string name="auth_error_invalid_credentials">Email or password is incorrect.</string>
     <string name="auth_error_email_taken">This email is already registered.</string>
+    <string name="auth_error_credential_in_use">This account is already used by someone else. To protect your data, two accounts are never merged automatically.</string>
+    <string name="auth_error_weak_password">Use a stronger password (at least %1$d characters).</string>
+    <string name="auth_error_network">No internet connection. Your local data is untouched; please try again when online.</string>
+    <string name="auth_error_provider_disabled">This sign-in method is not enabled in the project console yet.</string>
+    <string name="auth_error_firebase_unavailable">Account services are unavailable on this device. You can continue using the local account.</string>
     <string name="auth_error_generic">Something went wrong. Please try again.</string>
 </resources>

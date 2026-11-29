@@ -2,6 +2,8 @@ package com.mindurset.app.ui.consent
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindurset.app.domain.auth.AuthResult
+import com.mindurset.app.domain.auth.FirebaseIdentityMapper
 import com.mindurset.app.domain.model.ConsentPolicy
 import com.mindurset.app.domain.model.ConsentRecord
 import com.mindurset.app.domain.model.SessionInfo
@@ -52,16 +54,20 @@ class ConsentViewModel(
         scope.launch {
             var userId = sessionStore.current()?.userId
             if (userId == null && authRepository != null) {
-                val account = runCatching {
-                    authRepository.findAccount(LoginViewModel.GUEST_EMAIL)
-                        ?: authRepository.register(LoginViewModel.GUEST_EMAIL, LoginViewModel.GUEST_PASSWORD)
-                }.getOrElse {
-                    runCatching {
-                        authRepository.signIn(LoginViewModel.GUEST_EMAIL, LoginViewModel.GUEST_PASSWORD)
-                    }.getOrNull()
+                val account = when (val anon = authRepository.signInAnonymously()) {
+                    is AuthResult.Success -> anon.value
+
+                    is AuthResult.Failure -> runCatching {
+                        authRepository.findAccount(LoginViewModel.GUEST_EMAIL)
+                            ?: authRepository.register(LoginViewModel.GUEST_EMAIL, LoginViewModel.GUEST_PASSWORD)
+                    }.getOrElse {
+                        runCatching {
+                            authRepository.signIn(LoginViewModel.GUEST_EMAIL, LoginViewModel.GUEST_PASSWORD)
+                        }.getOrNull()
+                    }
                 }
                 if (account != null) {
-                    sessionStore.signIn(SessionInfo(account.id, account.email))
+                    sessionStore.signIn(FirebaseIdentityMapper.toSessionInfo(account))
                     userId = account.id
                 }
             }

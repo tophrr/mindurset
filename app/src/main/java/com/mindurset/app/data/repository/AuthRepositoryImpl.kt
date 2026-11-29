@@ -62,7 +62,7 @@ class AuthRepositoryImpl(
         accountDao.delete(userId)
     }
 
-    private suspend fun ensureProfile(userId: String, email: String) {
+    internal suspend fun ensureProfile(userId: String, email: String) {
         if (profileDao.find(userId) == null) {
             profileDao.upsert(
                 UserProfileEntity(

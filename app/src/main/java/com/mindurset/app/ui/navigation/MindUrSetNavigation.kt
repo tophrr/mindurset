@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,7 +83,13 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 @Composable
-fun MindUrSetNavigation(startDestination: String, container: AppContainer = LocalAppContainer.current) {
+fun MindUrSetNavigation(
+    startDestination: String,
+    container: AppContainer = LocalAppContainer.current,
+    showOfflineFallbackNotice: Boolean = false,
+    initialAuthErrorKey: String? = null,
+    initialAuthErrorDetail: String? = null,
+) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -90,12 +97,16 @@ fun MindUrSetNavigation(startDestination: String, container: AppContainer = Loca
     val currentRoute = backStackEntry?.destination?.route
     val showShell = Routes.isTopLevel(currentRoute)
 
+    var offlineNoticeVisible by rememberSaveable(showOfflineFallbackNotice) {
+        mutableStateOf(showOfflineFallbackNotice)
+    }
+
     val session by container.sessionStore.session.collectAsState(initial = null)
     val userProfile by remember(session?.userId) {
         session?.userId?.let { container.profileRepository.observe(it) } ?: flowOf<UserProfile?>(null)
     }.collectAsState(initial = null)
     val drawerName = userProfile?.displayName?.takeIf { it.isNotBlank() }
-        ?: session?.email?.substringBefore('@')
+        ?: session?.email?.substringBefore('@')?.takeIf { it.isNotBlank() }
         ?: "Guest"
     val drawerEmail = session?.email.orEmpty()
 
@@ -157,7 +168,10 @@ fun MindUrSetNavigation(startDestination: String, container: AppContainer = Loca
             if (deleteLocalData && session != null) {
                 container.authRepository.deleteAccount(session.userId)
                 container.preferencesStore.setMemoryNote(session.userId, "")
+            } else if (session != null && !session.isAnonymous) {
+                container.authRepository.signOutRemote()
             }
+            container.preferencesStore.setExplicitSignOut(true)
             container.sessionStore.signOut()
             logoutDialogVisible = false
             navController.navigate(Routes.LOGIN) { popUpTo(0) { inclusive = true } }
@@ -199,11 +213,13 @@ fun MindUrSetNavigation(startDestination: String, container: AppContainer = Loca
                         onSignedIn = afterAuth,
                         onRegister = { navController.navigate(Routes.REGISTER) },
                         onSkip = afterAuth,
+                        initialErrorKey = initialAuthErrorKey,
+                        initialErrorDetail = initialAuthErrorDetail,
                     )
                 }
                 composable(Routes.REGISTER) {
                     RegisterScreen(
-                        onRegistered = { navController.toDashboard() },
+                        onRegistered = afterAuth,
                         onBack = { navController.popBackStack() },
                     )
                 }
@@ -409,6 +425,19 @@ fun MindUrSetNavigation(startDestination: String, container: AppContainer = Loca
                     onKeepData = { performLogout(false) },
                     onCancel = { logoutDialogVisible = false },
                     onDeleteData = { performLogout(true) },
+                )
+            }
+
+            if (offlineNoticeVisible) {
+                AlertDialog(
+                    onDismissRequest = { offlineNoticeVisible = false },
+                    title = { Text(stringResource(R.string.auth_offline_first_run_title)) },
+                    text = { Text(stringResource(R.string.auth_offline_first_run_message)) },
+                    confirmButton = {
+                        TextButton(onClick = { offlineNoticeVisible = false }) {
+                            Text(stringResource(R.string.auth_offline_first_run_ok))
+                        }
+                    },
                 )
             }
         }

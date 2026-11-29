@@ -23,9 +23,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -35,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +48,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,6 +57,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
 import com.mindurset.app.data.prefs.AppLocale
 import com.mindurset.app.di.LocalAppContainer
+import com.mindurset.app.domain.auth.ValidateCredentials
+import com.mindurset.app.ui.auth.AuthErrorBanner
+import com.mindurset.app.ui.auth.AuthField
+import com.mindurset.app.ui.auth.GoogleCredentialHelper
+import com.mindurset.app.ui.auth.GoogleIdTokenResult
+import com.mindurset.app.ui.auth.authErrorRes
 import com.mindurset.app.ui.common.AppCard
 import com.mindurset.app.ui.common.FloatingNavSpace
 import com.mindurset.app.ui.common.LoadingState
@@ -64,6 +75,7 @@ import com.mindurset.app.ui.theme.NavyDeep
 import com.mindurset.app.ui.theme.NavyInk
 import com.mindurset.app.ui.theme.PaleBlue
 import com.mindurset.app.ui.theme.SurfaceWhite
+import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------------
 // Profile
@@ -120,8 +132,22 @@ fun ProfileScreen(
             ) {
                 ProfileIdentityCard(
                     displayName = state.displayName.ifBlank { stringResource(R.string.profile_name_fallback) },
-                    email = state.email,
+                    subtitle = when {
+                        state.isLocalFallback -> stringResource(R.string.profile_account_local_badge)
+                        state.isAnonymous -> stringResource(R.string.profile_account_anonymous_badge)
+                        else -> state.email
+                    },
                     memberSince = state.joinedAt?.let { formatMonthYear(it) },
+                )
+
+                ProfileAccountCard(
+                    state = state,
+                    onOpenLinkEmail = vm::openLinkEmailDialog,
+                    onUpgradeGoogle = vm::upgradeWithGoogle,
+                    onGoogleError = vm::reportGoogleError,
+                    onResendVerification = vm::resendVerificationEmail,
+                    onRefreshVerification = vm::refreshVerificationStatus,
+                    onSendPasswordReset = vm::sendPasswordResetForCurrentUser,
                 )
 
                 AppCard(contentPadding = PaddingValues(vertical = 6.dp)) {
@@ -204,10 +230,21 @@ fun ProfileScreen(
             },
         )
     }
+
+    if (state.account.showLinkEmailDialog) {
+        LinkEmailDialog(
+            account = state.account,
+            onEmailChange = vm::onLinkEmailChange,
+            onPasswordChange = vm::onLinkPasswordChange,
+            onConfirmChange = vm::onLinkConfirmChange,
+            onSubmit = vm::submitEmailUpgrade,
+            onDismiss = vm::dismissLinkEmailDialog,
+        )
+    }
 }
 
 @Composable
-private fun ProfileIdentityCard(displayName: String, email: String, memberSince: String?) {
+private fun ProfileIdentityCard(displayName: String, subtitle: String, memberSince: String?) {
     val avatarDescription = stringResource(R.string.profile_avatar_description)
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -240,13 +277,15 @@ private fun ProfileIdentityCard(displayName: String, email: String, memberSince:
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = email,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MutedGray,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MutedGray,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (memberSince != null) {
                     Text(
                         text = stringResource(R.string.profile_member_since, memberSince),
@@ -257,6 +296,218 @@ private fun ProfileIdentityCard(displayName: String, email: String, memberSince:
             }
         }
     }
+}
+
+@Composable
+private fun ProfileAccountCard(
+    state: ProfileUiState,
+    onOpenLinkEmail: () -> Unit,
+    onUpgradeGoogle: (String) -> Unit,
+    onGoogleError: (com.mindurset.app.domain.auth.AuthErrorCode, String?) -> Unit,
+    onResendVerification: () -> Unit,
+    onRefreshVerification: () -> Unit,
+    onSendPasswordReset: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val account = state.account
+
+    AppCard {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            when {
+                state.isAnonymous -> {
+                    Text(
+                        text = stringResource(R.string.profile_account_upgrade_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NavyInk,
+                    )
+                    Text(
+                        text = stringResource(R.string.profile_account_upgrade_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedGray,
+                    )
+                    Button(
+                        onClick = onOpenLinkEmail,
+                        enabled = !account.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (account.busy) {
+                                    R.string.profile_account_linking
+                                } else {
+                                    R.string.profile_account_link_email
+                                },
+                            ),
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                when (val tokenResult = GoogleCredentialHelper.requestGoogleIdToken(context)) {
+                                    is GoogleIdTokenResult.Success -> onUpgradeGoogle(tokenResult.idToken)
+
+                                    is GoogleIdTokenResult.Failure ->
+                                        onGoogleError(tokenResult.code, tokenResult.detailCode)
+                                }
+                            }
+                        },
+                        enabled = !account.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.profile_account_link_google))
+                    }
+                }
+
+                !state.emailVerified && state.email.isNotBlank() -> {
+                    Text(
+                        text = stringResource(R.string.profile_account_unverified_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NavyInk,
+                    )
+                    Text(
+                        text = stringResource(R.string.profile_account_unverified_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedGray,
+                    )
+                    Button(
+                        onClick = onResendVerification,
+                        enabled = !account.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.profile_account_resend_verification))
+                    }
+                    OutlinedButton(
+                        onClick = onRefreshVerification,
+                        enabled = !account.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.profile_account_check_verification))
+                    }
+                    TextButton(
+                        onClick = onSendPasswordReset,
+                        enabled = !account.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.profile_account_send_reset))
+                    }
+                }
+
+                else -> {
+                    Text(
+                        text = stringResource(R.string.profile_section_account),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NavyInk,
+                    )
+                    Surface(
+                        color = PaleBlue,
+                        shape = CircleShape,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.profile_account_verified_badge),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = NavyDeep,
+                        )
+                    }
+                    if (state.email.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = onSendPasswordReset,
+                            enabled = !account.busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.profile_account_send_reset))
+                        }
+                    }
+                }
+            }
+
+            account.notice?.let { notice ->
+                val messageRes = when (notice) {
+                    ProfileAccountNotice.UPGRADED -> R.string.profile_account_upgraded
+                    ProfileAccountNotice.VERIFICATION_SENT -> R.string.profile_account_verification_sent
+                    ProfileAccountNotice.STILL_UNVERIFIED -> R.string.profile_account_still_unverified
+                    ProfileAccountNotice.RESET_SENT -> R.string.auth_reset_sent
+                }
+                Text(
+                    text = stringResource(messageRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            account.errorKey?.let { key ->
+                val base = stringResource(authErrorRes(key), ValidateCredentials.MIN_PASSWORD_LENGTH)
+                AuthErrorBanner(account.errorDetail?.let { "$base\n$it" } ?: base)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkEmailDialog(
+    account: AccountSectionState,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onConfirmChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.profile_account_link_email)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AuthField(
+                    value = account.linkEmail,
+                    onValueChange = onEmailChange,
+                    label = stringResource(R.string.auth_email_label),
+                    errorKey = account.linkEmailErrorKey,
+                    enabled = !account.busy,
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next,
+                )
+                AuthField(
+                    value = account.linkPassword,
+                    onValueChange = onPasswordChange,
+                    label = stringResource(R.string.auth_password_label),
+                    errorKey = account.linkPasswordErrorKey,
+                    enabled = !account.busy,
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Next,
+                    isPassword = true,
+                )
+                AuthField(
+                    value = account.linkConfirm,
+                    onValueChange = onConfirmChange,
+                    label = stringResource(R.string.auth_confirm_password_label),
+                    errorKey = account.linkConfirmErrorKey,
+                    enabled = !account.busy,
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done,
+                    isPassword = true,
+                    onDone = onSubmit,
+                )
+                account.linkFormErrorKey?.let { key ->
+                    val base = stringResource(authErrorRes(key), ValidateCredentials.MIN_PASSWORD_LENGTH)
+                    AuthErrorBanner(account.linkFormErrorDetail?.let { "$base\n$it" } ?: base)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onSubmit, enabled = !account.busy) {
+                Text(stringResource(R.string.auth_create_account_action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !account.busy) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 /**

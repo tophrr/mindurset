@@ -9,16 +9,25 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.mindurset.app.data.prefs.AppLocale
 import com.mindurset.app.di.LocalAppContainer
+import com.mindurset.app.domain.auth.AuthErrorCode
+import com.mindurset.app.domain.auth.AuthResult
+import com.mindurset.app.domain.auth.FirebaseIdentityMapper
 import com.mindurset.app.domain.model.ConsentPolicy
 import com.mindurset.app.domain.model.SessionInfo
 import com.mindurset.app.domain.usecase.EntryDestination
+import com.mindurset.app.domain.usecase.FirstRunIdentityProvisioner
+import com.mindurset.app.domain.usecase.FirstRunProvisionResult
 import com.mindurset.app.domain.usecase.ResolveEntryDestination
+import com.mindurset.app.ui.auth.AuthErrors
 import com.mindurset.app.ui.common.LoadingState
 import com.mindurset.app.ui.navigation.MindUrSetNavigation
 import com.mindurset.app.ui.navigation.Routes
@@ -77,6 +86,27 @@ class MainActivity : ComponentActivity() {
         setContent {
             MindUrSetTheme {
                 CompositionLocalProvider(LocalAppContainer provides container) {
+                    var startupProvision by remember { mutableStateOf<FirstRunProvisionResult?>(null) }
+                    LaunchedEffect(Unit) {
+                        val provisioner = FirstRunIdentityProvisioner(
+                            authRepository = container.authRepository,
+                            sessionStore = container.sessionStore,
+                            preferencesStore = container.preferencesStore,
+                        )
+                        val result = provisioner.ensureIfNeeded()
+                        startupProvision = result
+                        if (result is FirstRunProvisionResult.SignedIn &&
+                            !result.session.isLocalFallback &&
+                            !result.session.isAnonymous &&
+                            !result.session.emailVerified
+                        ) {
+                            val reloaded = container.authRepository.reloadIdentity()
+                            if (reloaded is AuthResult.Success && reloaded.value != null) {
+                                container.sessionStore.signIn(FirebaseIdentityMapper.toSessionInfo(reloaded.value))
+                            }
+                        }
+                    }
+
                     val sessionState by produceState<SessionState>(SessionState.Loading) {
                         container.sessionStore.session.collect { value = SessionState.Ready(it) }
                     }
@@ -86,44 +116,60 @@ class MainActivity : ComponentActivity() {
                         }
 
                         is SessionState.Ready -> {
-                            val userId = state.session?.userId
-                            val consent by produceState<Boolean?>(null, userId) {
-                                value =
-                                    if (userId == null) {
-                                        null
-                                    } else {
-                                        container.consentRepository
-                                            .find(userId, ConsentPolicy.KIND)
-                                            ?.let { it.revokedAt == null } ?: false
-                                    }
-                            }
-                            val onboardingCompleted by produceState<Boolean?>(null, userId) {
-                                value =
-                                    if (userId == null) {
-                                        null
-                                    } else {
-                                        container.preferencesStore.onboardingCompleted.first()
-                                    }
-                            }
-                            val start =
-                                remember(state.session, consent, onboardingCompleted) {
-                                    when (
-                                        ResolveEntryDestination.resolve(
-                                            hasSession = state.session != null,
-                                            hasConsent = consent == true,
-                                            onboardingCompleted = onboardingCompleted == true,
-                                        )
-                                    ) {
-                                        EntryDestination.LOGIN -> Routes.LOGIN
-                                        EntryDestination.CONSENT -> Routes.CONSENT
-                                        EntryDestination.ONBOARDING -> Routes.ONBOARDING
-                                        EntryDestination.DASHBOARD -> Routes.DASHBOARD
-                                    }
-                                }
-                            if (state.session != null && (consent == null || onboardingCompleted == null)) {
+                            val provision = startupProvision
+                            if (provision == null) {
                                 LoadingState()
                             } else {
-                                MindUrSetNavigation(startDestination = start, container = container)
+                                val userId = state.session?.userId
+                                val consent by produceState<Boolean?>(null, userId) {
+                                    value =
+                                        if (userId == null) {
+                                            null
+                                        } else {
+                                            container.consentRepository
+                                                .find(userId, ConsentPolicy.KIND)
+                                                ?.let { it.revokedAt == null } ?: false
+                                        }
+                                }
+                                val onboardingCompleted by produceState<Boolean?>(null, userId) {
+                                    value =
+                                        if (userId == null) {
+                                            null
+                                        } else {
+                                            container.preferencesStore.onboardingCompleted.first()
+                                        }
+                                }
+                                val start =
+                                    remember(state.session, consent, onboardingCompleted) {
+                                        when (
+                                            ResolveEntryDestination.resolve(
+                                                hasSession = state.session != null,
+                                                hasConsent = consent == true,
+                                                onboardingCompleted = onboardingCompleted == true,
+                                            )
+                                        ) {
+                                            EntryDestination.LOGIN -> Routes.LOGIN
+                                            EntryDestination.CONSENT -> Routes.CONSENT
+                                            EntryDestination.ONBOARDING -> Routes.ONBOARDING
+                                            EntryDestination.DASHBOARD -> Routes.DASHBOARD
+                                        }
+                                    }
+                                if (state.session != null && (consent == null || onboardingCompleted == null)) {
+                                    LoadingState()
+                                } else {
+                                    val failed = provision as? FirstRunProvisionResult.Failed
+                                    val showOfflineNotice =
+                                        (provision as? FirstRunProvisionResult.SignedIn)?.showOfflineNoticeOnce == true
+                                    MindUrSetNavigation(
+                                        startDestination = start,
+                                        container = container,
+                                        showOfflineFallbackNotice = showOfflineNotice,
+                                        initialAuthErrorKey = failed?.let { AuthErrors.fromCode(it.code) },
+                                        initialAuthErrorDetail = failed?.let {
+                                            if (it.code == AuthErrorCode.PROVIDER_DISABLED) it.detailCode else null
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
