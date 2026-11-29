@@ -19,6 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,7 +53,12 @@ private const val EXPORT_DEFAULT_FILENAME = "mindurset-export-v1.json"
 
 /** Plain, honest summary of what the app stores and where, plus export and full wipe. */
 @Composable
-fun DataConsentScreen(onBack: () -> Unit, onWithdrawn: () -> Unit = onBack, onOpenMemory: () -> Unit = {}) {
+fun DataConsentScreen(
+    onBack: () -> Unit,
+    onWithdrawn: () -> Unit = onBack,
+    onOpenMemory: () -> Unit = {},
+    onOpenEncryptedBackup: () -> Unit = {},
+) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
     val viewModel: DataConsentViewModel = viewModel {
@@ -158,6 +164,24 @@ fun DataConsentScreen(onBack: () -> Unit, onWithdrawn: () -> Unit = onBack, onOp
 
                         null -> Unit
                     }
+                }
+            }
+
+            AppCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onOpenEncryptedBackup,
+                        enabled = !state.exporting && !state.wiping,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(24.dp),
+                    ) {
+                        Text(stringResource(R.string.backup_menu_label))
+                    }
+                    Text(
+                        text = stringResource(R.string.backup_menu_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedGray,
+                    )
                 }
             }
 

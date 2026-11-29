@@ -67,6 +67,7 @@ import com.mindurset.app.ui.memory.MemoryManagerRoute
 import com.mindurset.app.ui.menu.AppDrawer
 import com.mindurset.app.ui.onboarding.OnboardingScreen
 import com.mindurset.app.ui.profile.CounsellorSummaryRoute
+import com.mindurset.app.ui.profile.EncryptedBackupRoute
 import com.mindurset.app.ui.profile.ProfileEditScreen
 import com.mindurset.app.ui.profile.ProfileScreen
 import com.mindurset.app.ui.profile.SettingsScreen
@@ -383,6 +384,7 @@ fun MindUrSetNavigation(
                         onSettings = { navController.navigate(Routes.SETTINGS) },
                         onDataConsent = { navController.navigate(Routes.DATA_CONSENT) },
                         onCounsellorSummary = { navController.navigate(Routes.COUNSELLOR_SUMMARY) },
+                        onEncryptedBackup = { navController.navigate(Routes.ENCRYPTED_BACKUP) },
                         onLogout = {
                             navController.navigate(Routes.LOGIN) { popUpTo(0) { inclusive = true } }
                         },
@@ -391,6 +393,16 @@ fun MindUrSetNavigation(
                 }
                 composable(Routes.COUNSELLOR_SUMMARY) {
                     CounsellorSummaryRoute(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.ENCRYPTED_BACKUP) {
+                    EncryptedBackupRoute(
+                        onBack = { navController.popBackStack() },
+                        onOpenJsonExport = {
+                            if (!navController.popBackStack(Routes.DATA_CONSENT, inclusive = false)) {
+                                navController.navigate(Routes.DATA_CONSENT) { launchSingleTop = true }
+                            }
+                        },
+                    )
                 }
                 composable(Routes.PROFILE_EDIT) {
                     ProfileEditScreen(
@@ -412,6 +424,7 @@ fun MindUrSetNavigation(
                             navController.navigate(Routes.CONSENT) { popUpTo(0) { inclusive = true } }
                         },
                         onOpenMemory = { navController.navigate(Routes.MEMORY) },
+                        onOpenEncryptedBackup = { navController.navigate(Routes.ENCRYPTED_BACKUP) },
                     )
                 }
                 composable(Routes.MEMORY) {

@@ -3,6 +3,7 @@ package com.mindurset.app.di
 import android.content.Context
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.mindurset.app.BuildConfig
+import com.mindurset.app.data.local.BackupLocalStoreImpl
 import com.mindurset.app.data.local.CheckInDraftStore
 import com.mindurset.app.data.local.DataStoreCheckInDraftStore
 import com.mindurset.app.data.local.DataStoreJournalDraftStore
@@ -15,10 +16,12 @@ import com.mindurset.app.data.remote.GenerationClient
 import com.mindurset.app.data.remote.SummaryWorker
 import com.mindurset.app.data.remote.isNetworkAvailable
 import com.mindurset.app.data.repository.AndroidFirebaseAuthGateway
+import com.mindurset.app.data.repository.AndroidFirestoreBackupGateway
 import com.mindurset.app.data.repository.AuthRepositoryImpl
 import com.mindurset.app.data.repository.CheckInRepositoryImpl
 import com.mindurset.app.data.repository.ConsentRepositoryImpl
 import com.mindurset.app.data.repository.DashboardEffortRepository
+import com.mindurset.app.data.repository.EncryptedBackupRepositoryImpl
 import com.mindurset.app.data.repository.FirebaseAuthRepository
 import com.mindurset.app.data.repository.JournalRepositoryImpl
 import com.mindurset.app.data.repository.MemoryContextProviderImpl
@@ -32,6 +35,7 @@ import com.mindurset.app.data.repository.TrustedContactRepositoryImpl
 import com.mindurset.app.domain.repository.AuthRepository
 import com.mindurset.app.domain.repository.CheckInRepository
 import com.mindurset.app.domain.repository.ConsentRepository
+import com.mindurset.app.domain.repository.EncryptedBackupRepository
 import com.mindurset.app.domain.repository.JournalRepository
 import com.mindurset.app.domain.repository.LocalDataWiper
 import com.mindurset.app.domain.repository.MemoryContextProvider
@@ -158,6 +162,21 @@ class AppContainer(context: Context) {
             database = database,
             preferencesStore = preferencesStore,
             summaryScheduler = summaryWorker,
+        )
+
+    private val backupLocalStore =
+        BackupLocalStoreImpl(
+            database = database,
+            preferencesStore = preferencesStore,
+        )
+
+    val encryptedBackupRepository: EncryptedBackupRepository =
+        EncryptedBackupRepositoryImpl(
+            gateway = AndroidFirestoreBackupGateway(context),
+            exportLocalData = exportLocalData,
+            localStore = backupLocalStore,
+            sessionStore = sessionStore,
+            hasNetwork = { isNetworkAvailable(context) },
         )
 }
 
