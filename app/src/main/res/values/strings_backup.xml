@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_title">Encrypted backup</string>
+    <string name="backup_menu_label">Encrypted cloud backup</string>
+    <string name="backup_menu_description">Back up or restore your data using a passphrase only you know.</string>
+
+    <string name="backup_intro_heading">Encrypted on your device</string>
+    <string name="backup_intro_body">Your data is encrypted with your passphrase before it leaves this phone. The server cannot read it, and there is no recovery if you forget the passphrase.</string>
+
+    <string name="backup_tab_backup">Back up</string>
+    <string name="backup_tab_restore">Restore</string>
+    <string name="backup_anonymous_notice">Link an email or Google account in Profile before switching phones so you can sign in to this same backup.</string>
+
+    <string name="backup_passphrase_label">Passphrase</string>
+    <string name="backup_confirm_passphrase_label">Confirm passphrase</string>
+    <string name="backup_passphrase_hint">Choose a passphrase you will remember. It is never stored or sent.</string>
+    <string name="backup_include_journal_checkbox">Include journal entries (excluded by default)</string>
+    <string name="backup_include_journal_note">Journal entries stay off the cloud unless you tick this box.</string>
+    <string name="backup_action_upload">Encrypt &amp; back up</string>
+    <string name="backup_action_uploading">Encrypting &amp; uploading…</string>
+    <string name="backup_upload_success">Encrypted backup saved to the cloud.</string>
+    <string name="backup_upload_summary">Saved at %1$s (%2$s).</string>
+    <string name="backup_journal_included">journal entries included</string>
+    <string name="backup_journal_excluded">journal entries excluded</string>
+
+    <string name="backup_restore_passphrase_hint">Enter the passphrase you used when creating the backup.</string>
+    <string name="backup_action_fetch">Find &amp; decrypt backup</string>
+    <string name="backup_action_fetching">Checking &amp; decrypting…</string>
+    <string name="backup_preview_heading">Backup ready to restore</string>
+    <string name="backup_preview_created">Created: %1$s</string>
+    <string name="backup_preview_summary" translatable="false">%1$s, %2$s, %3$s</string>
+    <string name="backup_preview_details">Also in backup: %1$s, %2$s, %3$s.</string>
+    <string name="backup_preview_journal_included">Journal entries are included (%1$s).</string>
+    <string name="backup_preview_journal_excluded">Journal entries were not included in this backup.</string>
+    <string name="backup_preview_merge_rule">Existing items on this device stay untouched; nothing will be deleted.</string>
+    <string name="backup_action_confirm_restore">Confirm &amp; restore</string>
+    <string name="backup_action_restoring">Restoring…</string>
+    <string name="backup_restore_success">Backup restored. Existing items on this device were kept.</string>
+    <string name="backup_open_json_export">Open JSON export</string>
+
+    <plurals name="backup_count_checkins">
+        <item quantity="one">%1$d check-in</item>
+        <item quantity="other">%1$d check-ins</item>
+    </plurals>
+    <plurals name="backup_count_sessions">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <plurals name="backup_count_summaries">
+        <item quantity="one">%1$d summary</item>
+        <item quantity="other">%1$d summaries</item>
+    </plurals>
+    <plurals name="backup_count_actions">
+        <item quantity="one">%1$d micro action</item>
+        <item quantity="other">%1$d micro actions</item>
+    </plurals>
+    <plurals name="backup_count_journals">
+        <item quantity="one">%1$d journal entry</item>
+        <item quantity="other">%1$d journal entries</item>
+    </plurals>
+    <plurals name="backup_count_contacts">
+        <item quantity="one">%1$d trusted contact</item>
+        <item quantity="other">%1$d trusted contacts</item>
+    </plurals>
+    <plurals name="backup_count_consents">
+        <item quantity="one">%1$d consent record</item>
+        <item quantity="other">%1$d consent records</item>
+    </plurals>
+
+    <string name="backup_error_passphrase_required">Enter a passphrase.</string>
+    <string name="backup_error_passphrase_mismatch">The passphrases do not match.</string>
+    <string name="backup_error_wrong_passphrase">Incorrect passphrase or damaged backup. Nothing was written.</string>
+    <string name="backup_error_not_signed_in">Sign in or link a cloud account first to use encrypted backup.</string>
+    <string name="backup_error_firebase_unavailable">Cloud backup is unavailable because Firebase is not configured in this build.</string>
+    <string name="backup_error_network">No internet connection. Your local data is untouched; try again when online.</string>
+    <string name="backup_error_no_backup">No encrypted backup was found for this account.</string>
+    <string name="backup_error_unsupported_version">This backup uses an unsupported format version and cannot be restored here.</string>
+    <string name="backup_error_corrupt">This backup could not be read because its format is damaged.</string>
+    <string name="backup_error_too_large">Encrypted backup exceeds the 900 KB cloud limit. Use the JSON export on Data &amp; consent instead.</string>
+    <string name="backup_error_permission_denied">Permission denied when accessing your cloud backup. Sign in again and retry.</string>
+    <string name="backup_error_unknown">Something went wrong with the backup. Your local data was not changed.</string>
+</resources>

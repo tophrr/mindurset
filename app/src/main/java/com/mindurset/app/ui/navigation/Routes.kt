@@ -26,6 +26,7 @@ object Routes {
     const val COUNSELLOR_SUMMARY = "counsellor_summary"
     const val SETTINGS = "settings"
     const val DATA_CONSENT = "data_consent"
+    const val ENCRYPTED_BACKUP = "encrypted_backup"
     const val MEMORY = "memory"
     const val ABOUT = "about"
 

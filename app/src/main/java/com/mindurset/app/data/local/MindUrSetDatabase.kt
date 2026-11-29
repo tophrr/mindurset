@@ -50,6 +50,8 @@ abstract class MindUrSetDatabase : RoomDatabase() {
 
     abstract fun userIdMigrationDao(): UserIdMigrationDao
 
+    abstract fun backupRestoreDao(): BackupRestoreDao
+
     companion object {
         const val NAME = "mindurset.db"
 

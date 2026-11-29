@@ -87,6 +87,7 @@ fun ProfileScreen(
     onSettings: () -> Unit,
     onDataConsent: () -> Unit,
     onCounsellorSummary: () -> Unit = {},
+    onEncryptedBackup: () -> Unit = {},
     onLogout: () -> Unit,
     onOpenDrawer: () -> Unit,
 ) {
@@ -166,6 +167,11 @@ fun ProfileScreen(
                         icon = AppIcons.Share,
                         label = stringResource(R.string.counsellor_summary_menu_label),
                         onClick = onCounsellorSummary,
+                    )
+                    ProfileMenuRow(
+                        icon = AppIcons.Shield,
+                        label = stringResource(R.string.backup_menu_label),
+                        onClick = onEncryptedBackup,
                     )
                 }
 

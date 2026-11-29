@@ -290,3 +290,33 @@ interface UserIdMigrationDao {
     @Query("UPDATE onboarding_baseline SET userId = :newUserId WHERE userId = :oldUserId")
     suspend fun migrateOnboardingBaseline(oldUserId: String, newUserId: String)
 }
+
+@Dao
+interface BackupRestoreDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertProfileIfAbsent(profile: UserProfileEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCheckInsIfAbsent(checkIns: List<CheckInLogEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMicroActionsIfAbsent(actions: List<MicroActionEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSessionsIfAbsent(sessions: List<ReframeSessionEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMessagesIfAbsent(messages: List<SessionMessageEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSummariesIfAbsent(summaries: List<SessionSummaryEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTrustedContactsIfAbsent(contacts: List<TrustedContactEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertConsentRecordsIfAbsent(records: List<ConsentRecordEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertJournalEntriesIfAbsent(entries: List<JournalEntryEntity>)
+}

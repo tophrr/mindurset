@@ -2,6 +2,11 @@ package com.mindurset.app.domain.repository
 
 import com.mindurset.app.domain.auth.AuthErrorCode
 import com.mindurset.app.domain.auth.AuthResult
+import com.mindurset.app.domain.backup.BackupCounts
+import com.mindurset.app.domain.backup.BackupErrorCode
+import com.mindurset.app.domain.backup.BackupPreview
+import com.mindurset.app.domain.backup.BackupResult
+import com.mindurset.app.domain.backup.BackupUploadReceipt
 import com.mindurset.app.domain.model.CheckIn
 import com.mindurset.app.domain.model.ConsentRecord
 import com.mindurset.app.domain.model.JournalEntry
@@ -15,6 +20,7 @@ import com.mindurset.app.domain.model.SessionSummary
 import com.mindurset.app.domain.model.TrustedContact
 import com.mindurset.app.domain.model.UserAccount
 import com.mindurset.app.domain.model.UserProfile
+import com.mindurset.app.domain.usecase.ExportSnapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -258,4 +264,23 @@ data class WipeResult(val completed: Boolean, val tableCount: Int)
 /** Wipes every local table and preference store on consent withdrawal. */
 interface LocalDataWiper {
     suspend fun wipeAll(): WipeResult
+}
+
+/** Inserts restored rows only when their id is absent; never overwrites or deletes existing rows. */
+interface BackupLocalStore {
+    suspend fun insertMissing(userId: String, snapshot: ExportSnapshot, includeJournal: Boolean)
+}
+
+/** Client-side encrypted backup and restore over Firestore (`users/{uid}/backups/latest`). */
+interface EncryptedBackupRepository {
+    suspend fun createAndUploadBackup(
+        passphrase: String,
+        includeJournal: Boolean = false,
+    ): BackupResult<BackupUploadReceipt> = BackupResult.Failure(BackupErrorCode.FIREBASE_UNAVAILABLE)
+
+    suspend fun fetchAndDecryptPreview(passphrase: String): BackupResult<BackupPreview> =
+        BackupResult.Failure(BackupErrorCode.FIREBASE_UNAVAILABLE)
+
+    suspend fun applyRestore(preview: BackupPreview): BackupResult<BackupCounts> =
+        BackupResult.Failure(BackupErrorCode.FIREBASE_UNAVAILABLE)
 }

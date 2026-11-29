@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_title">Cadangan terenkripsi</string>
+    <string name="backup_menu_label">Cadangan cloud terenkripsi</string>
+    <string name="backup_menu_description">Cadangkan atau pulihkan datamu dengan frasa sandi yang hanya kamu ketahui.</string>
+
+    <string name="backup_intro_heading">Terenkripsi di perangkatmu</string>
+    <string name="backup_intro_body">Datamu dienkripsi dengan frasa sandimu sebelum meninggalkan ponsel ini. Server tidak bisa membacanya, dan tidak ada pemulihan jika kamu lupa frasa sandi.</string>
+
+    <string name="backup_tab_backup">Cadangkan</string>
+    <string name="backup_tab_restore">Pulihkan</string>
+    <string name="backup_anonymous_notice">Hubungkan email atau akun Google di Profil sebelum berganti ponsel agar kamu bisa masuk ke cadangan yang sama.</string>
+
+    <string name="backup_passphrase_label">Frasa sandi</string>
+    <string name="backup_confirm_passphrase_label">Konfirmasi frasa sandi</string>
+    <string name="backup_passphrase_hint">Pilih frasa sandi yang mudah diingat. Frasa sandi tidak pernah disimpan atau dikirim.</string>
+    <string name="backup_include_journal_checkbox">Sertakan catatan jurnal (dikecualikan secara bawaan)</string>
+    <string name="backup_include_journal_note">Catatan jurnal tidak diunggah ke cloud kecuali kamu mencentang kotak ini.</string>
+    <string name="backup_action_upload">Enkripsi &amp; cadangkan</string>
+    <string name="backup_action_uploading">Mengenkripsi &amp; mengunggah…</string>
+    <string name="backup_upload_success">Cadangan terenkripsi tersimpan di cloud.</string>
+    <string name="backup_upload_summary">Tersimpan pada %1$s (%2$s).</string>
+    <string name="backup_journal_included">catatan jurnal disertakan</string>
+    <string name="backup_journal_excluded">catatan jurnal dikecualikan</string>
+
+    <string name="backup_restore_passphrase_hint">Masukkan frasa sandi yang kamu pakai saat membuat cadangan.</string>
+    <string name="backup_action_fetch">Cari &amp; dekripsi cadangan</string>
+    <string name="backup_action_fetching">Memeriksa &amp; mendekripsi…</string>
+    <string name="backup_preview_heading">Cadangan siap dipulihkan</string>
+    <string name="backup_preview_created">Dibuat: %1$s</string>
+    <string name="backup_preview_details">Juga ada di cadangan: %1$s, %2$s, %3$s.</string>
+    <string name="backup_preview_journal_included">Catatan jurnal disertakan (%1$s).</string>
+    <string name="backup_preview_journal_excluded">Catatan jurnal tidak disertakan dalam cadangan ini.</string>
+    <string name="backup_preview_merge_rule">Data yang sudah ada di perangkat ini tidak akan diubah; tidak ada yang dihapus.</string>
+    <string name="backup_action_confirm_restore">Konfirmasi &amp; pulihkan</string>
+    <string name="backup_action_restoring">Memulihkan…</string>
+    <string name="backup_restore_success">Cadangan dipulihkan. Data yang sudah ada di perangkat ini tetap dijaga.</string>
+    <string name="backup_open_json_export">Buka ekspor JSON</string>
+
+    <plurals name="backup_count_checkins">
+        <item quantity="other">%1$d check-in</item>
+    </plurals>
+    <plurals name="backup_count_sessions">
+        <item quantity="other">%1$d sesi</item>
+    </plurals>
+    <plurals name="backup_count_summaries">
+        <item quantity="other">%1$d ringkasan</item>
+    </plurals>
+    <plurals name="backup_count_actions">
+        <item quantity="other">%1$d aksi kecil</item>
+    </plurals>
+    <plurals name="backup_count_journals">
+        <item quantity="other">%1$d catatan jurnal</item>
+    </plurals>
+    <plurals name="backup_count_contacts">
+        <item quantity="other">%1$d kontak tepercaya</item>
+    </plurals>
+    <plurals name="backup_count_consents">
+        <item quantity="other">%1$d catatan persetujuan</item>
+    </plurals>
+
+    <string name="backup_error_passphrase_required">Masukkan frasa sandi.</string>
+    <string name="backup_error_passphrase_mismatch">Frasa sandi tidak cocok.</string>
+    <string name="backup_error_wrong_passphrase">Frasa sandi salah atau cadangan rusak. Tidak ada yang ditulis.</string>
+    <string name="backup_error_not_signed_in">Masuk atau hubungkan akun cloud terlebih dahulu untuk memakai cadangan terenkripsi.</string>
+    <string name="backup_error_firebase_unavailable">Cadangan cloud tidak tersedia karena Firebase belum dikonfigurasi pada build ini.</string>
+    <string name="backup_error_network">Tidak ada koneksi internet. Data lokalmu tetap aman; coba lagi saat terhubung.</string>
+    <string name="backup_error_no_backup">Tidak ada cadangan terenkripsi yang ditemukan untuk akun ini.</string>
+    <string name="backup_error_unsupported_version">Cadangan ini memakai versi format yang tidak didukung dan tidak bisa dipulihkan di sini.</string>
+    <string name="backup_error_corrupt">Cadangan ini tidak dapat dibaca karena formatnya rusak.</string>
+    <string name="backup_error_too_large">Cadangan terenkripsi melebihi batas cloud 900 KB. Gunakan ekspor JSON di Data &amp; persetujuan sebagai gantinya.</string>
+    <string name="backup_error_permission_denied">Izin ditolak saat mengakses cadangan cloud-mu. Masuk kembali lalu coba lagi.</string>
+    <string name="backup_error_unknown">Terjadi kesalahan pada cadangan. Data lokalmu tidak berubah.</string>
+</resources>
