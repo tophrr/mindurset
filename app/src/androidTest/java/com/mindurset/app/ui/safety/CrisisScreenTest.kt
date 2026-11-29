@@ -34,6 +34,7 @@ class CrisisScreenTest {
 
     private fun setContent(
         level: RiskLevel,
+        thirdParty: Boolean = false,
         onCall: () -> Unit = {},
         onOpenContactSheet: () -> Unit = {},
         onAcknowledge: () -> Unit = {},
@@ -42,6 +43,7 @@ class CrisisScreenTest {
             MindUrSetTheme {
                 CrisisContent(
                     level = level,
+                    thirdParty = thirdParty,
                     onCall = onCall,
                     onOpenContactSheet = onOpenContactSheet,
                     onAcknowledge = onAcknowledge,
@@ -51,11 +53,29 @@ class CrisisScreenTest {
     }
 
     @Test
-    fun levelThreeShowsTheCrisisTitleAndTheHotlineNumber() {
+    fun levelThreeShowsTheCrisisTitleHotlineNumberAndBothActions() {
         setContent(RiskLevel.L3)
 
         composeRule.onNodeWithText(text(R.string.crisis_title)).assertIsDisplayed()
         composeRule.onNodeWithText(CrisisResources.display()).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.crisis_call)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.crisis_contact_action)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun thirdPartyTrueShowsTheFriendBlock() {
+        setContent(RiskLevel.L3, thirdParty = true)
+
+        composeRule.onNodeWithText(text(R.string.crisis_third_party_title)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.crisis_third_party_body)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.crisis_third_party_note)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun thirdPartyFalseHidesTheFriendBlock() {
+        setContent(RiskLevel.L3, thirdParty = false)
+
+        composeRule.onNodeWithText(text(R.string.crisis_third_party_title)).assertDoesNotExist()
     }
 
     @Test
