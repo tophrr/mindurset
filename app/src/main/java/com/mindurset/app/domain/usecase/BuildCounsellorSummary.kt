@@ -205,7 +205,11 @@ object BuildCounsellorSummary {
         val journalEntryCount = input.journalEntries.count { it.createdAt in startMillis..endMillis }
 
         val safetyCountsRaw = input.safetyEvents
-            .filter { it.createdAt in startMillis..endMillis && it.retentionUntil > nowMillis }
+            .filter {
+                it.createdAt in startMillis..endMillis &&
+                    it.retentionUntil > nowMillis &&
+                    it.level >= RiskLevel.L1
+            }
             .groupingBy { it.level }
             .eachCount()
         val safetyEventCounts = RiskLevel.entries

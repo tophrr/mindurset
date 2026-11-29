@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +51,7 @@ import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.model.CheckIn
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.model.JournalEntry
+import com.mindurset.app.domain.model.OutreachEntryPoint
 import com.mindurset.app.domain.usecase.DashboardSummary
 import com.mindurset.app.ui.common.AppCard
 import com.mindurset.app.ui.common.CircleIconButton
@@ -60,6 +62,9 @@ import com.mindurset.app.ui.common.LoadingState
 import com.mindurset.app.ui.common.SectionTitle
 import com.mindurset.app.ui.common.emotionLabel
 import com.mindurset.app.ui.common.tint
+import com.mindurset.app.ui.safety.CrisisContactViewModel
+import com.mindurset.app.ui.safety.TrustedContactSheet
+import com.mindurset.app.ui.safety.TrustedContactSheetMode
 import com.mindurset.app.ui.theme.AppIcons
 import com.mindurset.app.ui.theme.MutedGray
 import com.mindurset.app.ui.theme.NavyInk
@@ -97,6 +102,20 @@ fun DashboardScreen(
         )
     }
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val contactViewModel: CrisisContactViewModel = viewModel {
+        CrisisContactViewModel(
+            repository = container.trustedContactRepository,
+            sessionStore = container.sessionStore,
+            safetyRepository = container.safetyRepository,
+        )
+    }
+    val contactState by contactViewModel.state.collectAsStateWithLifecycle()
+    var outreachSheetOpen by rememberSaveable { mutableStateOf(false) }
+    val defaultOutreachDraft = stringResource(R.string.outreach_draft_default_home)
+    val openOutreach = {
+        contactViewModel.openOutreach(OutreachEntryPoint.HOME, defaultOutreachDraft)
+        outreachSheetOpen = true
+    }
 
     Column(
         modifier = Modifier
@@ -124,6 +143,7 @@ fun DashboardScreen(
                     onOpenCompanion = onOpenCompanion,
                     onOpenTherapy = onOpenTherapy,
                     onOpenActions = onOpenActions,
+                    onOpenOutreach = openOutreach,
                     onOpenDrawer = onOpenDrawer,
                 )
 
@@ -136,9 +156,31 @@ fun DashboardScreen(
                     onOpenCompanion = onOpenCompanion,
                     onOpenTherapy = onOpenTherapy,
                     onOpenActions = onOpenActions,
+                    onOpenOutreach = openOutreach,
                     onOpenDrawer = onOpenDrawer,
                 )
         }
+    }
+
+    if (outreachSheetOpen) {
+        TrustedContactSheet(
+            state = contactState,
+            mode = TrustedContactSheetMode.OUTREACH,
+            onDismiss = {
+                outreachSheetOpen = false
+                contactViewModel.dismissOutreach()
+            },
+            onStartEditing = contactViewModel::startEditing,
+            onCancelEditing = contactViewModel::cancelEditing,
+            onNameChange = contactViewModel::onNameChange,
+            onPhoneChange = contactViewModel::onPhoneChange,
+            onSave = contactViewModel::save,
+            onDraftMessageChange = contactViewModel::onDraftMessageChange,
+            sharePayload = contactViewModel::sharePayload,
+            copyPayload = contactViewModel::copyPayload,
+            onCopied = contactViewModel::onCopied,
+            onShareFailed = contactViewModel::onShareFailed,
+        )
     }
 }
 
@@ -151,6 +193,7 @@ private fun DashboardBody(
     onOpenCompanion: () -> Unit,
     onOpenTherapy: () -> Unit,
     onOpenActions: () -> Unit,
+    onOpenOutreach: () -> Unit,
     onOpenDrawer: () -> Unit,
 ) {
     LazyColumn(
@@ -187,6 +230,7 @@ private fun DashboardBody(
         }
         item { TherapyShortcut(onOpenTherapy = onOpenTherapy) }
         item { ActionShortcut(onOpenActions = onOpenActions) }
+        item { OutreachRow(onOpenOutreach = onOpenOutreach) }
     }
 }
 
@@ -641,6 +685,50 @@ private fun ActionShortcut(onOpenActions: () -> Unit) {
             }
             Text(
                 stringResource(R.string.dashboard_action_open),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun OutreachRow(onOpenOutreach: () -> Unit) {
+    AppCard(
+        onClick = onOpenOutreach,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier.size(36.dp).clip(CircleShape).background(PaleBlue),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    AppIcons.Profile,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(R.string.dashboard_outreach_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    stringResource(R.string.dashboard_outreach_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MutedGray,
+                    maxLines = 2,
+                )
+            }
+            Text(
+                stringResource(R.string.dashboard_outreach_cta),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )

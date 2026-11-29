@@ -66,6 +66,11 @@ data class MicroAction(
     val completedAt: Long?,
 )
 
+enum class OutreachEntryPoint(val trigger: String) {
+    HOME(SafetyEvent.TRIGGER_OUTREACH_HOME),
+    REFRAME(SafetyEvent.TRIGGER_OUTREACH_REFRAME),
+}
+
 data class SafetyEvent(
     val id: String,
     val userId: String,
@@ -74,7 +79,13 @@ data class SafetyEvent(
     val patternId: String?,
     val createdAt: Long,
     val retentionUntil: Long,
-)
+) {
+    companion object {
+        const val TRIGGER_OUTREACH_HOME = "outreach_offered_home"
+        const val TRIGGER_OUTREACH_REFRAME = "outreach_offered_reframe"
+        const val DEFAULT_RETENTION_MILLIS = 30L * 24 * 60 * 60 * 1000
+    }
+}
 
 data class TrustedContact(
     val id: String,
