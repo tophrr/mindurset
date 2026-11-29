@@ -47,7 +47,6 @@ database_id = "0cbcea04-3374-4510-9108-8da2104dec52"
 migrations_dir = "migrations"
 
 # Non-secret Firebase project id used to validate `aud` and `iss` on Firebase
-# ID tokens sent to /v1/mirror/*. Set in [vars] once the Firebase project is
-# provisioned; leaving it unset fails mirror auth closed.
-# [vars]
+# ID tokens sent to /v1/mirror/*. Leaving it unset fails mirror auth closed.
+[vars]
 FIREBASE_PROJECT_ID = "mindurset"
