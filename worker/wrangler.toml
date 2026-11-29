@@ -36,3 +36,18 @@ namespace_id = "1001"
 [ratelimits.simple]
 limit = 30
 period = 60
+
+# Cloudflare D1 platform binding for the privacy-preserving mirror (F-15, UC-22,
+# NFR-08). `database_id` is account-specific rather than a secret. Only the
+# /v1/mirror/* routes access MIRROR; generation routes never touch it.
+[[d1_databases]]
+binding = "MIRROR"
+database_name = "mindurset-mirror"
+database_id = "0cbcea04-3374-4510-9108-8da2104dec52"
+migrations_dir = "migrations"
+
+# Non-secret Firebase project id used to validate `aud` and `iss` on Firebase
+# ID tokens sent to /v1/mirror/*. Set in [vars] once the Firebase project is
+# provisioned; leaving it unset fails mirror auth closed.
+# [vars]
+# FIREBASE_PROJECT_ID = ""
