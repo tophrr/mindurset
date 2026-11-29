@@ -4,7 +4,14 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
-    alias(libs.plugins.google.services)
+}
+
+// `google-services.json` is project configuration and is gitignored, so a clone or a CI runner without
+// it must still build: the plugin is applied only when the file is there, and Firebase identity is a
+// runtime fallback rather than a hard dependency. With the file absent the app keeps its local account
+// path and `AuthRepository` reports Firebase as unavailable instead of crashing at startup.
+if (file("google-services.json").exists()) {
+    apply(plugin = libs.plugins.google.services.get().pluginId)
 }
 
 ksp {
