@@ -229,6 +229,7 @@ class BuildCounsellorSummaryTest {
                 safetyEvent("s2", RiskLevel.L2, "journal_challenge", "en-hopeless-02", daysAgo = 5),
                 safetyEvent("s3", RiskLevel.L2, "companion_message", "en-hopeless-03", daysAgo = 2),
                 safetyEvent("s4", RiskLevel.L3, "asq_positive", null, daysAgo = 1),
+                safetyEvent("s-outreach", RiskLevel.L0, SafetyEvent.TRIGGER_OUTREACH_HOME, null, daysAgo = 1),
                 safetyEvent(
                     id = "s-expired",
                     level = RiskLevel.L3,
@@ -247,6 +248,8 @@ class BuildCounsellorSummaryTest {
             mapOf(RiskLevel.L1 to 1, RiskLevel.L2 to 2, RiskLevel.L3 to 1),
             summary.safetyEventCounts,
         )
+        assertFalse(text.contains("L0"))
+        assertFalse(text.contains(SafetyEvent.TRIGGER_OUTREACH_HOME))
         assertTrue(text.contains("- L1: 1"))
         assertTrue(text.contains("- L2: 2"))
         assertTrue(text.contains("- L3: 1"))

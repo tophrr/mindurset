@@ -2,7 +2,11 @@ package com.mindurset.app.ui.safety
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindurset.app.domain.model.OutreachEntryPoint
+import com.mindurset.app.domain.model.RiskLevel
+import com.mindurset.app.domain.model.SafetyEvent
 import com.mindurset.app.domain.model.TrustedContact
+import com.mindurset.app.domain.repository.SafetyRepository
 import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.repository.TrustedContactRepository
 import kotlinx.coroutines.CoroutineScope
@@ -14,8 +18,8 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
- * State for the sheet the crisis card opens: the saved contact, and the form that appears when there
- * is none. Nothing here talks to the network — the card must work when nothing else does.
+ * State for the trusted-contact sheet, shared between the crisis card (S-91) and everyday
+ * outreach from Home or a completed Reframe session (UC-14). Nothing here talks to the network.
  */
 data class TrustedContactState(
     val contact: TrustedContact? = null,
@@ -23,11 +27,20 @@ data class TrustedContactState(
     val phone: String = "",
     val editing: Boolean = false,
     val invalid: Boolean = false,
-)
+    val draftMessage: String = "",
+    val outreachOpen: Boolean = false,
+    val entryPoint: OutreachEntryPoint? = null,
+    val copied: Boolean = false,
+    val shareUnavailable: Boolean = false,
+) {
+    val hasContact: Boolean get() = contact != null
+    val canSendOutreach: Boolean get() = contact != null && draftMessage.isNotBlank()
+}
 
 class CrisisContactViewModel(
     private val repository: TrustedContactRepository,
     private val sessionStore: SessionStore,
+    private val safetyRepository: SafetyRepository? = null,
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
     externalScope: CoroutineScope? = null,
@@ -68,6 +81,69 @@ class CrisisContactViewModel(
 
     fun onPhoneChange(value: String) {
         _state.update { it.copy(phone = value, invalid = false) }
+    }
+
+    /**
+     * Opens the everyday outreach sheet (UC-14), prefilling [defaultMessage] and recording one
+     * non-crisis [SafetyEvent] per invocation with the entry point and timestamp only.
+     */
+    fun openOutreach(entryPoint: OutreachEntryPoint, defaultMessage: String) {
+        if (_state.value.outreachOpen) return
+        _state.update {
+            it.copy(
+                outreachOpen = true,
+                entryPoint = entryPoint,
+                draftMessage = defaultMessage,
+                copied = false,
+                shareUnavailable = false,
+            )
+        }
+        val repo = safetyRepository ?: return
+        scope.launch {
+            val userId = sessionStore.current()?.userId ?: return@launch
+            val at = now()
+            repo.record(
+                SafetyEvent(
+                    id = newId(),
+                    userId = userId,
+                    level = RiskLevel.L0,
+                    trigger = entryPoint.trigger,
+                    patternId = null,
+                    createdAt = at,
+                    retentionUntil = at + SafetyEvent.DEFAULT_RETENTION_MILLIS,
+                ),
+            )
+        }
+    }
+
+    fun dismissOutreach() {
+        _state.update {
+            it.copy(
+                outreachOpen = false,
+                editing = false,
+                invalid = false,
+                copied = false,
+                shareUnavailable = false,
+            )
+        }
+    }
+
+    fun onDraftMessageChange(value: String) {
+        _state.update { it.copy(draftMessage = value, copied = false, shareUnavailable = false) }
+    }
+
+    /** Exact text shown on screen, or null when blank. */
+    fun sharePayload(): String? = _state.value.draftMessage.takeIf { it.isNotBlank() }
+
+    /** Clipboard fallback always carries the exact same text as the share sheet. */
+    fun copyPayload(): String? = sharePayload()
+
+    fun onCopied() {
+        _state.update { it.copy(copied = true, shareUnavailable = false) }
+    }
+
+    fun onShareFailed() {
+        _state.update { it.copy(shareUnavailable = true, copied = false) }
     }
 
     /**

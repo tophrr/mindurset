@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outreach_contact_empty">Belum ada kontak tepercaya yang tersimpan. Tambahkan satu orang di bawah untuk mengirimi mereka kabar — nama dan nomornya tetap di ponsel ini.</string>
+    <string name="outreach_draft_default_home">Hai, cuma mau kasih kabar dan cerita bagaimana hariku berjalan.</string>
+    <string name="outreach_draft_default_reframe">Hai, aku baru saja menyelesaikan refleksi singkat dan mau cerita hasilnya ke kamu.</string>
+    <string name="outreach_draft_label">Draf pesan</string>
+    <string name="outreach_draft_hint">Kamu bisa mengubah atau menulis ulang seluruh pesan sebelum membagikan.</string>
+    <string name="outreach_draft_placeholder">Tulis pesanmu</string>
+    <string name="outreach_share_button">Bagikan</string>
+    <string name="outreach_share_chooser">Bagikan pesan</string>
+    <string name="outreach_copy_button">Salin pesan</string>
+    <string name="outreach_copy_label">Pesan Mind-Ur-Set</string>
+    <string name="outreach_copied_confirmation">Disalin ke papan klip.</string>
+    <string name="outreach_share_unavailable">Tidak bisa membuka menu bagikan di perangkat ini. Gunakan Salin pesan saja.</string>
+</resources>

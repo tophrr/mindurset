@@ -24,6 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -33,10 +36,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
 import com.mindurset.app.di.LocalAppContainer
+import com.mindurset.app.domain.model.OutreachEntryPoint
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.ui.common.AppCard
 import com.mindurset.app.ui.profile.MindTopBar
 import com.mindurset.app.ui.safety.AsqPanel
+import com.mindurset.app.ui.safety.CrisisContactViewModel
+import com.mindurset.app.ui.safety.TrustedContactSheet
+import com.mindurset.app.ui.safety.TrustedContactSheetMode
 import com.mindurset.app.ui.theme.MutedGray
 import com.mindurset.app.ui.theme.NavyInk
 import com.mindurset.app.ui.theme.PaleBlue
@@ -63,6 +70,16 @@ fun ReframeScreen(onBack: () -> Unit, onFinished: () -> Unit, onCrisis: (RiskLev
     val crisisThirdParty by vm.crisisThirdParty.collectAsStateWithLifecycle()
     val asq by vm.asq.collectAsStateWithLifecycle()
     val keyboardController = LocalSoftwareKeyboardController.current
+    val contactViewModel: CrisisContactViewModel = viewModel {
+        CrisisContactViewModel(
+            repository = container.trustedContactRepository,
+            sessionStore = container.sessionStore,
+            safetyRepository = container.safetyRepository,
+        )
+    }
+    val contactState by contactViewModel.state.collectAsStateWithLifecycle()
+    var outreachSheetOpen by rememberSaveable { mutableStateOf(false) }
+    val defaultOutreachDraft = stringResource(R.string.outreach_draft_default_reframe)
 
     // Clear the flag before navigating: coming back must not push the crisis card a second time.
     LaunchedEffect(crisis) {
@@ -106,7 +123,13 @@ fun ReframeScreen(onBack: () -> Unit, onFinished: () -> Unit, onCrisis: (RiskLev
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (state.finished) {
-                FinishedCard(onFinished = onFinished)
+                FinishedCard(
+                    onReachOut = {
+                        contactViewModel.openOutreach(OutreachEntryPoint.REFRAME, defaultOutreachDraft)
+                        outreachSheetOpen = true
+                    },
+                    onFinished = onFinished,
+                )
                 return@Column
             }
 
@@ -305,6 +328,27 @@ fun ReframeScreen(onBack: () -> Unit, onFinished: () -> Unit, onCrisis: (RiskLev
             Spacer(Modifier.height(24.dp))
         }
     }
+
+    if (outreachSheetOpen) {
+        TrustedContactSheet(
+            state = contactState,
+            mode = TrustedContactSheetMode.OUTREACH,
+            onDismiss = {
+                outreachSheetOpen = false
+                contactViewModel.dismissOutreach()
+            },
+            onStartEditing = contactViewModel::startEditing,
+            onCancelEditing = contactViewModel::cancelEditing,
+            onNameChange = contactViewModel::onNameChange,
+            onPhoneChange = contactViewModel::onPhoneChange,
+            onSave = contactViewModel::save,
+            onDraftMessageChange = contactViewModel::onDraftMessageChange,
+            sharePayload = contactViewModel::sharePayload,
+            copyPayload = contactViewModel::copyPayload,
+            onCopied = contactViewModel::onCopied,
+            onShareFailed = contactViewModel::onShareFailed,
+        )
+    }
 }
 
 @Composable
@@ -326,7 +370,7 @@ private fun StepField(title: String, hint: String, value: String, onValueChange:
 }
 
 @Composable
-private fun FinishedCard(onFinished: () -> Unit) {
+private fun FinishedCard(onReachOut: () -> Unit, onFinished: () -> Unit) {
     Text(
         text = stringResource(R.string.reframe_saved_title),
         style = MaterialTheme.typography.titleLarge,
@@ -339,6 +383,13 @@ private fun FinishedCard(onFinished: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             color = MutedGray,
         )
+    }
+    OutlinedButton(
+        onClick = onReachOut,
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+        shape = RoundedCornerShape(24.dp),
+    ) {
+        Text(stringResource(R.string.reframe_saved_outreach))
     }
     Button(
         onClick = onFinished,

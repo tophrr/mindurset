@@ -41,6 +41,9 @@
     <string name="dashboard_shortcut_therapy_title">Therapy</string>
     <string name="dashboard_shortcut_therapy_body">Guided exercises and a calm space to reset.</string>
     <string name="dashboard_shortcut_therapy_cta">Open</string>
+    <string name="dashboard_outreach_title">Reach out to someone</string>
+    <string name="dashboard_outreach_body">Send a quick check-in note to a person you trust.</string>
+    <string name="dashboard_outreach_cta">Message</string>
 
     <string name="dashboard_empty_title">Nothing here yet</string>
     <string name="dashboard_empty_body">Your check-ins and reflections will appear here. Start with a daily check-in.</string>

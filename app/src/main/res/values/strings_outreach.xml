@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="outreach_contact_empty">No trusted contact saved yet. Add one person below to message them when you want to check in — their name and number stay on this phone.</string>
+    <string name="outreach_draft_default_home">Hey, just checking in and wanted to share how my day is going.</string>
+    <string name="outreach_draft_default_reframe">Hey, I just finished a short reflection and wanted to tell you how it went.</string>
+    <string name="outreach_draft_label">Message draft</string>
+    <string name="outreach_draft_hint">You can edit or rewrite every word before sharing.</string>
+    <string name="outreach_draft_placeholder">Write your message</string>
+    <string name="outreach_share_button">Share</string>
+    <string name="outreach_share_chooser">Share message</string>
+    <string name="outreach_copy_button">Copy message</string>
+    <string name="outreach_copy_label">Mind-Ur-Set message</string>
+    <string name="outreach_copied_confirmation">Copied to clipboard.</string>
+    <string name="outreach_share_unavailable">Could not open a share sheet on this device. Use Copy message instead.</string>
+</resources>

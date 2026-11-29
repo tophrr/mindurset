@@ -41,6 +41,9 @@
     <string name="dashboard_shortcut_therapy_title">Terapi</string>
     <string name="dashboard_shortcut_therapy_body">Latihan terpandu dan ruang tenang untuk memulihkan diri.</string>
     <string name="dashboard_shortcut_therapy_cta">Buka</string>
+    <string name="dashboard_outreach_title">Hubungi seseorang</string>
+    <string name="dashboard_outreach_body">Kirim pesan singkat ke orang yang kamu percaya.</string>
+    <string name="dashboard_outreach_cta">Kirim</string>
 
     <string name="dashboard_empty_title">Belum ada apa-apa</string>
     <string name="dashboard_empty_body">Check-in dan refleksimu akan muncul di sini. Mulai dengan check-in harian.</string>
