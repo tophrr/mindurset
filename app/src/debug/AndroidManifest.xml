@@ -1,9 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Debug-only overlay. The debug build talks to `wrangler dev` on the machine that runs adb, reached
-  through `adb reverse tcp:8787 tcp:8787`, which is plain HTTP on the loopback interface. Release
-  builds carry neither this attribute nor the endpoint, so no cleartext permission ships to a user.
+  Debug-only overlay.
+
+  Two things live here and neither may reach a release build:
+  1. The cleartext permission for `wrangler dev` on loopback, reached through
+     `adb reverse tcp:8787 tcp:8787`.
+  2. The demo seed receiver, which writes thirty days of synthetic history into the signed-in
+     account so a demonstration does not open on an empty app. Both of its actions require the
+     `confirm` boolean extra, checked inside DemoSeedReceiver.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:networkSecurityConfig="@xml/network_security_config" />
+    <application android:networkSecurityConfig="@xml/network_security_config">
+        <receiver
+            android:name=".seed.DemoSeedReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.mindurset.app.DEBUG_SEED" />
+                <action android:name="com.mindurset.app.DEBUG_CLEAR" />
+            </intent-filter>
+        </receiver>
+    </application>
 </manifest>
