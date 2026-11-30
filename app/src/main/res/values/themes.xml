@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.MindUrSet" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">@color/mindurset_canvas</item>
+    </style>
+    <style name="Theme.MindUrSet.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/mindurset_canvas</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.MindUrSet</item>
     </style>
 </resources>

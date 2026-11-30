@@ -1,6 +1,7 @@
 package com.mindurset.app.ui.auth
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -151,6 +153,13 @@ fun AuthScreenFrame(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun AuthHeading(title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Image(
+            painter = painterResource(R.drawable.mindurset_mark),
+            contentDescription = null,
+            modifier = Modifier
+                .padding(bottom = 6.dp)
+                .size(56.dp),
+        )
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,

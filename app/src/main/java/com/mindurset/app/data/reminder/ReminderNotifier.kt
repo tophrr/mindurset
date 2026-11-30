@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -55,6 +56,7 @@ object ReminderNotifier {
         val notification =
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification_bell)
+                .setLargeIcon(BitmapFactory.decodeResource(context.resources, R.drawable.ic_notification_large))
                 .setContentTitle(context.getString(R.string.app_name))
                 .setContentText(context.getString(R.string.reminder_notification_body))
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
