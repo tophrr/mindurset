@@ -9,7 +9,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.time.ZoneId
 
 /**
  * Debug-only entry point for the demo history. Declared in `src/debug/AndroidManifest.xml`, so a
@@ -50,7 +49,7 @@ class DemoSeedReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 when (action) {
-                    ACTION_SEED -> seed(container, anchorMillis = System.currentTimeMillis())
+                    ACTION_SEED -> DemoSeeder.seed(container, anchorMillis = System.currentTimeMillis())
 
                     ACTION_CLEAR -> {
                         val result = container.localDataWiper.wipeAll()
@@ -63,38 +62,6 @@ class DemoSeedReceiver : BroadcastReceiver() {
                 pending.finish()
             }
         }
-    }
-
-    private suspend fun seed(container: com.mindurset.app.di.AppContainer, anchorMillis: Long) {
-        val userId = container.sessionStore.current()?.userId
-        if (userId.isNullOrBlank()) {
-            Log.w(TAG, "ignored: no signed-in user to seed")
-            return
-        }
-        val plan = DemoSeed.build(userId = userId, anchorMillis = anchorMillis, zone = ZoneId.systemDefault())
-
-        plan.checkIns.forEach { container.checkInRepository.insert(it) }
-        plan.journals.forEach { container.journalRepository.upsert(it) }
-        plan.sessions.forEach { container.sessionRepository.save(it) }
-        plan.messages.forEach { container.sessionRepository.appendMessage(it) }
-        plan.summaries.forEach { container.sessionSummaryRepository.saveAndTrim(it, anchorMillis) }
-        plan.actions.forEach { container.microActionRepository.add(it) }
-        plan.safetyEvents.forEach { container.safetyRepository.record(it) }
-        container.onboardingBaselineRepository.save(plan.baseline)
-
-        container.preferencesStore.setMemoryEnabled(true)
-        container.preferencesStore.setReminderEnabled(true)
-        container.preferencesStore.setReminderHour(19)
-        container.preferencesStore.setQuietStartHour(22)
-        container.preferencesStore.setQuietEndHour(7)
-        container.reminderScheduler.scheduleDaily(19, 0)
-
-        Log.i(
-            TAG,
-            "seeded: ${plan.checkIns.size} check-ins, ${plan.journals.size} journals, " +
-                "${plan.sessions.size} sessions, ${plan.summaries.size} summaries, " +
-                "${plan.actions.size} actions, ${plan.safetyEvents.size} safety events",
-        )
     }
 
     companion object {
