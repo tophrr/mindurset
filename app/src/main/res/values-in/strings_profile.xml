@@ -158,4 +158,5 @@
     <string name="about_license_corpus">Korpus dan konten kesejahteraan dirilis di bawah CC BY-NC-SA 3.0 IGO.</string>
     <string name="about_license_note">Anda boleh menggunakan ulang kode di bawah Apache-2.0 dan korpus di bawah ketentuan Creative Commons-nya.</string>
 
+    <string name="profile_calendar_effort_hint">Setiap titik adalah check-in, reframe yang selesai, atau aksi yang selesai — maksimal tiga sehari.</string>
 </resources>

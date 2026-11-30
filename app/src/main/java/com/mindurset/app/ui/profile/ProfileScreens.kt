@@ -200,11 +200,19 @@ fun ProfileScreen(
                         if (moodTab == 0) {
                             MoodWeeklyTrend(insights = state.weeklyTrend)
                         } else {
-                            MoodMonthlyCalendar(
-                                year = state.year,
-                                monthValue = state.monthValue,
-                                dayEmotions = state.dayEmotions,
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MoodMonthlyCalendar(
+                                    year = state.year,
+                                    monthValue = state.monthValue,
+                                    dayEmotions = state.dayEmotions,
+                                    dayEffort = state.dayEffort,
+                                )
+                                Text(
+                                    text = stringResource(R.string.profile_calendar_effort_hint),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MutedGray,
+                                )
+                            }
                         }
                     }
                 }
@@ -216,8 +224,6 @@ fun ProfileScreen(
                         onSelectWindow = vm::selectBreakdownWindow,
                     )
                 }
-
-                MoodEffortCard(days = state.effort)
 
                 AppCard(contentPadding = PaddingValues(0.dp)) {
                     ProfileMenuRow(

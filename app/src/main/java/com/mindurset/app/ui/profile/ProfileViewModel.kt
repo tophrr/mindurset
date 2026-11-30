@@ -17,8 +17,6 @@ import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.usecase.BuildMoodInsights
 import com.mindurset.app.domain.usecase.MoodInsights
 import com.mindurset.app.ui.auth.AuthErrors
-import com.mindurset.app.ui.dashboard.EffortDay
-import com.mindurset.app.ui.dashboard.EffortHeatmap
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -75,8 +73,8 @@ data class ProfileUiState(
     val weeklyTrend: MoodInsights = MoodInsights.empty(BuildMoodInsights.WEEKLY_WINDOW_DAYS),
     val breakdownWindowDays: Int = BuildMoodInsights.WEEKLY_WINDOW_DAYS,
     val breakdown: MoodInsights = MoodInsights.empty(BuildMoodInsights.WEEKLY_WINDOW_DAYS),
-    /** Recent effort across check-ins, completed reframes and completed actions. */
-    val effort: List<EffortDay> = emptyList(),
+    /** Effort for each day of the visible month: check-ins, completed reframes, completed actions. */
+    val dayEffort: Map<Int, Int> = emptyMap(),
     val account: AccountSectionState = AccountSectionState(),
 )
 
@@ -156,12 +154,13 @@ class ProfileViewModel(
                                 windowDays = windowDays,
                                 clock = clock,
                             ),
-                            effort =
-                            EffortHeatmap.fromTimestamps(
-                                checkIns = checkIns.map { it.createdAt },
-                                completedReframes = completions.first,
-                                completedActions = completions.second,
-                                today = today,
+                            dayEffort =
+                            CalendarEffort.dayCounts(
+                                timestamps =
+                                checkIns.map { it.createdAt } +
+                                    completions.first +
+                                    completions.second,
+                                month = month,
                                 zoneId = clock.zone,
                             ),
                             account = account,

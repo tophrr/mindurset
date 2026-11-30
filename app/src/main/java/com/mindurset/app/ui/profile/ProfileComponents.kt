@@ -377,7 +377,13 @@ private fun EmotionBreakdownRow(item: EmotionBreakdownItem) {
  * five-colour legend underneath.
  */
 @Composable
-fun MoodMonthlyCalendar(year: Int, monthValue: Int, dayEmotions: Map<Int, Emotion>, modifier: Modifier = Modifier) {
+fun MoodMonthlyCalendar(
+    year: Int,
+    monthValue: Int,
+    dayEmotions: Map<Int, Emotion>,
+    dayEffort: Map<Int, Int>,
+    modifier: Modifier = Modifier,
+) {
     val month = YearMonth.of(year, monthValue)
     val weekdays = stringArrayResource(R.array.profile_weekday_short)
     val leadingBlanks = month.atDay(1).dayOfWeek.value % 7 // Sunday-first columns
@@ -412,7 +418,7 @@ fun MoodMonthlyCalendar(year: Int, monthValue: Int, dayEmotions: Map<Int, Emotio
                         if (day == null) {
                             Spacer(Modifier.size(36.dp))
                         } else {
-                            MoodDayBadge(day, dayEmotions[day])
+                            MoodDayBadge(day, dayEmotions[day], dayEffort[day] ?: 0)
                         }
                     }
                 }
@@ -423,7 +429,7 @@ fun MoodMonthlyCalendar(year: Int, monthValue: Int, dayEmotions: Map<Int, Emotio
 }
 
 @Composable
-private fun MoodDayBadge(day: Int, emotion: Emotion?) {
+private fun MoodDayBadge(day: Int, emotion: Emotion?, effort: Int) {
     val fill = emotion?.tint() ?: Color.Transparent
     val textColor = if (emotion != null) SurfaceWhite else NavyInk
     Box(
@@ -434,12 +440,29 @@ private fun MoodDayBadge(day: Int, emotion: Emotion?) {
             .background(fill),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = day.toString(),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (emotion != null) FontWeight.SemiBold else FontWeight.Normal,
-            color = textColor,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = day.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (emotion != null) FontWeight.SemiBold else FontWeight.Normal,
+                color = textColor,
+            )
+            if (effort > 0) {
+                Row(
+                    modifier = Modifier.padding(top = 1.dp),
+                    horizontalArrangement = Arrangement.spacedBy(1.dp),
+                ) {
+                    repeat(effort.coerceAtMost(CalendarEffort.MAX_DOTS)) {
+                        Box(
+                            modifier = Modifier
+                                .size(2.5.dp)
+                                .clip(CircleShape)
+                                .background(textColor.copy(alpha = 0.9f)),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
