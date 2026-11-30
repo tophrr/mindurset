@@ -160,4 +160,5 @@
     <string name="about_license_code">Application code is released under the Apache License 2.0.</string>
     <string name="about_license_corpus">Wellbeing corpus and content are released under CC BY-NC-SA 3.0 IGO.</string>
     <string name="about_license_note">You may reuse the code under Apache-2.0 and the corpus under its Creative Commons terms.</string>
+    <string name="profile_calendar_effort_hint">Each dot is a check-in, a finished reframe or a finished action, up to three a day.</string>
 </resources>

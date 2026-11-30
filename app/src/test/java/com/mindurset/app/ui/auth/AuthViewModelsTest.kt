@@ -89,6 +89,7 @@ class AuthViewModelsTest {
             sessionStore = sessionStore,
             preferencesStore = FakePrefs(),
             checkInRepository = FakeCheckInRepo(),
+            effortCompletions = FakeEffortCompletions(),
         )
         val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             vm.uiState.collect {}
@@ -191,4 +192,12 @@ private class FakePrefs : PreferencesStore {
     override suspend fun setMemoryEnabled(enabled: Boolean) = Unit
     override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
     override suspend fun setMemoryNote(userId: String, note: String) = Unit
+}
+
+private class FakeEffortCompletions : com.mindurset.app.domain.repository.EffortCompletions {
+    override fun observeCompletionTimestamps(
+        userId: String,
+        since: Long,
+    ): kotlinx.coroutines.flow.Flow<Pair<List<Long>, List<Long>>> =
+        kotlinx.coroutines.flow.flowOf(emptyList<Long>() to emptyList())
 }

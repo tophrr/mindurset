@@ -10,6 +10,7 @@ import com.mindurset.app.domain.model.CheckIn
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.repository.AuthRepository
 import com.mindurset.app.domain.repository.CheckInRepository
+import com.mindurset.app.domain.repository.EffortCompletions
 import com.mindurset.app.domain.repository.PreferencesStore
 import com.mindurset.app.domain.repository.ProfileRepository
 import com.mindurset.app.domain.repository.SessionStore
@@ -72,6 +73,8 @@ data class ProfileUiState(
     val weeklyTrend: MoodInsights = MoodInsights.empty(BuildMoodInsights.WEEKLY_WINDOW_DAYS),
     val breakdownWindowDays: Int = BuildMoodInsights.WEEKLY_WINDOW_DAYS,
     val breakdown: MoodInsights = MoodInsights.empty(BuildMoodInsights.WEEKLY_WINDOW_DAYS),
+    /** Effort for each day of the visible month: check-ins, completed reframes, completed actions. */
+    val dayEffort: Map<Int, Int> = emptyMap(),
     val account: AccountSectionState = AccountSectionState(),
 )
 
@@ -82,6 +85,7 @@ class ProfileViewModel(
     private val sessionStore: SessionStore,
     private val preferencesStore: PreferencesStore,
     private val checkInRepository: CheckInRepository,
+    private val effortCompletions: EffortCompletions,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
     /** Flips to true once sign-out has actually completed, so the screen can navigate. */
@@ -120,7 +124,8 @@ class ProfileViewModel(
                         checkInRepository.observeRecent(session.userId, observeSinceMillis),
                         selectedBreakdownWindow,
                         accountState,
-                    ) { profile, checkIns, windowDays, account ->
+                        effortCompletions.observeCompletionTimestamps(session.userId, observeSinceMillis),
+                    ) { profile, checkIns, windowDays, account, completions ->
                         ProfileUiState(
                             loading = false,
                             signedOut = false,
@@ -148,6 +153,15 @@ class ProfileViewModel(
                                 checkIns = checkIns,
                                 windowDays = windowDays,
                                 clock = clock,
+                            ),
+                            dayEffort =
+                            CalendarEffort.dayCounts(
+                                timestamps =
+                                checkIns.map { it.createdAt } +
+                                    completions.first +
+                                    completions.second,
+                                month = month,
+                                zoneId = clock.zone,
                             ),
                             account = account,
                         )
