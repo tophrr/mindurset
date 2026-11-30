@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Overlay for the `demo` build type only.
+
+  The released APK is the `release` build type and gets neither this file nor the seed classes. This
+  variant swaps in an Application class that fills thirty days of synthetic history after the first
+  session, and keeps the receiver so a demo device can be re-seeded or cleared from adb.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application
+        android:name=".seed.DemoMindUrSetApp"
+        tools:replace="android:name">
+        <receiver
+            android:name=".seed.DemoSeedReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.mindurset.app.DEBUG_SEED" />
+                <action android:name="com.mindurset.app.DEBUG_CLEAR" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

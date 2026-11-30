@@ -92,6 +92,15 @@ android {
                 signingConfig = it
             }
         }
+
+        // A demonstration build: the release app plus the synthetic seed, so the app fills itself
+        // after onboarding instead of opening empty. Signed with the same key, and its version name
+        // says `-demo`, because it must never be mistaken for the deliverable.
+        create("demo") {
+            initWith(getByName("release"))
+            versionNameSuffix = "-demo"
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {
@@ -108,10 +117,13 @@ android {
         unitTests.isReturnDefaultValues = true
     }
 
-    sourceSets
-        .getByName("test")
-        .resources.directories
-        .add(rootProject.file("contract").absolutePath)
+    sourceSets {
+        // The synthetic seed lives outside `main` so no release build can compile it. Both the debug
+        // variant (adb broadcast) and the demo build (fills itself) compile the same classes.
+        getByName("debug").kotlin.srcDir("src/seed/java")
+        getByName("demo").kotlin.srcDir("src/seed/java")
+        getByName("test").resources.directories.add(rootProject.file("contract").absolutePath)
+    }
 }
 
 dependencies {
