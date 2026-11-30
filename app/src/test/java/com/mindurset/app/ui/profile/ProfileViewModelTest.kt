@@ -7,6 +7,7 @@ import com.mindurset.app.domain.model.UserAccount
 import com.mindurset.app.domain.model.UserProfile
 import com.mindurset.app.domain.repository.AuthRepository
 import com.mindurset.app.domain.repository.CheckInRepository
+import com.mindurset.app.domain.repository.EffortCompletions
 import com.mindurset.app.domain.repository.PreferencesStore
 import com.mindurset.app.domain.repository.ProfileRepository
 import com.mindurset.app.domain.repository.SessionStore
@@ -54,6 +55,7 @@ class ProfileViewModelTest {
                 sessionStore = FakeSessionStore(SessionInfo("u1", "ana@example.com")),
                 preferencesStore = FakePrefs(),
                 checkInRepository = FakeCheckInRepo(checkIns),
+                effortCompletions = FakeEffortRepo(),
                 clock = fixedClock,
             )
 
@@ -140,4 +142,9 @@ private class FakePrefs : PreferencesStore {
     override suspend fun setTheme(theme: String) = Unit
     override suspend fun setMemoryEnabled(enabled: Boolean) = Unit
     override suspend fun setMemoryNote(userId: String, note: String) = Unit
+}
+
+private class FakeEffortRepo : EffortCompletions {
+    override fun observeCompletionTimestamps(userId: String, since: Long): Flow<Pair<List<Long>, List<Long>>> =
+        flowOf(emptyList<Long>() to emptyList())
 }

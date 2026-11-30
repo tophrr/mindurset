@@ -10,12 +10,15 @@ import com.mindurset.app.domain.model.CheckIn
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.repository.AuthRepository
 import com.mindurset.app.domain.repository.CheckInRepository
+import com.mindurset.app.domain.repository.EffortCompletions
 import com.mindurset.app.domain.repository.PreferencesStore
 import com.mindurset.app.domain.repository.ProfileRepository
 import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.usecase.BuildMoodInsights
 import com.mindurset.app.domain.usecase.MoodInsights
 import com.mindurset.app.ui.auth.AuthErrors
+import com.mindurset.app.ui.dashboard.EffortDay
+import com.mindurset.app.ui.dashboard.EffortHeatmap
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -72,6 +75,8 @@ data class ProfileUiState(
     val weeklyTrend: MoodInsights = MoodInsights.empty(BuildMoodInsights.WEEKLY_WINDOW_DAYS),
     val breakdownWindowDays: Int = BuildMoodInsights.WEEKLY_WINDOW_DAYS,
     val breakdown: MoodInsights = MoodInsights.empty(BuildMoodInsights.WEEKLY_WINDOW_DAYS),
+    /** Recent effort across check-ins, completed reframes and completed actions. */
+    val effort: List<EffortDay> = emptyList(),
     val account: AccountSectionState = AccountSectionState(),
 )
 
@@ -82,6 +87,7 @@ class ProfileViewModel(
     private val sessionStore: SessionStore,
     private val preferencesStore: PreferencesStore,
     private val checkInRepository: CheckInRepository,
+    private val effortCompletions: EffortCompletions,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
     /** Flips to true once sign-out has actually completed, so the screen can navigate. */
@@ -120,7 +126,8 @@ class ProfileViewModel(
                         checkInRepository.observeRecent(session.userId, observeSinceMillis),
                         selectedBreakdownWindow,
                         accountState,
-                    ) { profile, checkIns, windowDays, account ->
+                        effortCompletions.observeCompletionTimestamps(session.userId, observeSinceMillis),
+                    ) { profile, checkIns, windowDays, account, completions ->
                         ProfileUiState(
                             loading = false,
                             signedOut = false,
@@ -148,6 +155,14 @@ class ProfileViewModel(
                                 checkIns = checkIns,
                                 windowDays = windowDays,
                                 clock = clock,
+                            ),
+                            effort =
+                            EffortHeatmap.fromTimestamps(
+                                checkIns = checkIns.map { it.createdAt },
+                                completedReframes = completions.first,
+                                completedActions = completions.second,
+                                today = today,
+                                zoneId = clock.zone,
                             ),
                             account = account,
                         )

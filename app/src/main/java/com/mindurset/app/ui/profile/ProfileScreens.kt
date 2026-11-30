@@ -110,6 +110,7 @@ fun ProfileScreen(
             container.sessionStore,
             container.preferencesStore,
             container.checkInRepository,
+            container.dashboardEffortRepository,
         )
     }
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -215,6 +216,8 @@ fun ProfileScreen(
                         onSelectWindow = vm::selectBreakdownWindow,
                     )
                 }
+
+                MoodEffortCard(days = state.effort)
 
                 AppCard(contentPadding = PaddingValues(0.dp)) {
                     ProfileMenuRow(
