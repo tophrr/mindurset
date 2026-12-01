@@ -1,11 +1,14 @@
-// Keyword retrieval over corpus v1.
+// Keyword retrieval.
 //
-// The corpus is small and bundled, so a deterministic keyword score is enough:
-// no embedding call, no key, no network, and the same answer every time. The
-// query and the excerpts are expanded with a tiny bilingual synonym table so an
-// Indonesian message can still reach English source material.
+// Deterministic on purpose: no embedding call, no key, no network, same answer every time. It scores
+// only the seven card topics written by this project (21 sections, see CARD_TOPICS). Corpus 2.0.0
+// added the WHO and paper material, and keyword scoring over that text has no floor and no stopword
+// coverage for every Indonesian particle, so a phrase like "cara membuat kue" would otherwise be
+// cited as evidence. That material reaches an answer through retrieveSemantic, which does have a
+// measured score floor. The query and the excerpts are expanded with a tiny bilingual synonym table
+// so an Indonesian message can still reach the English cards.
 
-import { CORPUS, CORPUS_VERSION, type Excerpt } from "./corpus/index";
+import { CARD_TOPICS, CORPUS, CORPUS_VERSION, type Excerpt } from "./corpus/index";
 import {
   MIN_SCORE,
   embed,
@@ -15,6 +18,10 @@ import {
 
 export { CORPUS_VERSION };
 export type { Excerpt };
+
+/** Keyword scoring reads the cards only; see CARD_TOPICS for why. */
+const KEYWORD_TOPICS = new Set(CARD_TOPICS);
+const CARD_CORPUS = CORPUS.filter((excerpt) => KEYWORD_TOPICS.has(excerpt.topic));
 
 const STOPWORDS = new Set([
   "the", "and", "for", "are", "but", "not", "you", "your", "yours", "with", "this", "that",
@@ -78,7 +85,7 @@ function tokenSet(value: string): Set<string> {
 }
 
 /**
- * Return the top-k excerpts for a query. An excerpt must share at least one
+ * Return the top-k card excerpts for a query. An excerpt must share at least one
  * content token with the query. An empty result means the caller should use the
  * offline fallback rather than invent an ungrounded answer.
  */
@@ -87,7 +94,7 @@ export function retrieve(query: string, k = 3): Excerpt[] {
   if (queryTokens.size === 0) return [];
 
   const phrase = normalise(query).trim();
-  const scored = CORPUS.map((excerpt) => {
+  const scored = CARD_CORPUS.map((excerpt) => {
     const heading = tokenSet(excerpt.heading);
     const body = tokenSet(excerpt.text);
     const keywords = tokenSet(excerpt.keywords.join(" "));

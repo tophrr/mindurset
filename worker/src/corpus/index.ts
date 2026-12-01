@@ -33,6 +33,22 @@ interface CorpusFile {
 
 export const CORPUS_VERSION: string = version.version;
 
+/**
+ * The seven card topics written by this project. The keyword path scores only these: it has no score
+ * floor and no stopword list, so over the WHO text of corpus 2.0.0 a generic phrase like "cara
+ * membuat kue" would otherwise be cited as evidence. Paper content reaches an answer through
+ * semantic retrieval, which does have a measured floor.
+ */
+export const CARD_TOPICS: readonly string[] = [
+  "action",
+  "all-or-nothing",
+  "rumination",
+  "safety-plan",
+  "self-compassion",
+  "sleep",
+  "stress",
+];
+
 const FILES: CorpusFile[] = [
   { slug: "action", markdown: action },
   { slug: "all-or-nothing", markdown: allOrNothing },

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import Ajv2020 from "ajv/dist/2020.js";
 import schema from "../../contract/generation-v1.schema.json";
 import worker from "../src/index";
-import { CORPUS, allSourceIds } from "../src/corpus/index";
+import { CARD_TOPICS, CORPUS, allSourceIds } from "../src/corpus/index";
 import type { GenerationResponse } from "../src/contract";
 import { MODEL_ID, type Env } from "../src/pipeline";
 import { retrieve, retrieveSemantic } from "../src/retrieval";
@@ -208,5 +208,32 @@ describe("semantic retrieval", () => {
     expect(validate(body)).toBe(true);
     expect(body.model_version).toBe(MODEL_ID);
     expect(body.source_ids).toEqual(served);
+  });
+});
+
+describe("keyword retrieval scope", () => {
+  it("never cites the paper corpus, which only the measured vector path may serve", () => {
+    const paperTopics = new Set(["dwm", "pmplus", "thought-record"]);
+    for (const query of [
+      "cara membuat kue bolu kukus",
+      "jadwal liga inggris malam ini",
+      "bertindak sesuai nilai",
+      "unhooking from a thought",
+    ]) {
+      const topics = retrieve(query, 3).map((excerpt) => excerpt.topic);
+      expect(topics.some((topic) => paperTopics.has(topic))).toBe(false);
+    }
+  });
+
+  it("still reaches the cards for a card-shaped query", () => {
+    const excerpts = retrieve("I am worried about my exam", 3);
+    expect(excerpts.length).toBeGreaterThan(0);
+    const cards = new Set(CARD_TOPICS);
+    expect(excerpts.every((excerpt) => cards.has(excerpt.topic))).toBe(true);
+    expect(excerpts.some((excerpt) => excerpt.topic === "stress")).toBe(true);
+  });
+
+  it("returns nothing for a query that shares no content with the cards", () => {
+    expect(retrieve("resep nastar keju lembut", 3)).toEqual([]);
   });
 });
