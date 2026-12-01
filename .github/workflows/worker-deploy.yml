@@ -1,0 +1,73 @@
+name: Worker deploy
+
+# Deploys the Worker on every push to main, after the same checks the pull request
+# already passed. main only receives squash merges, so a run of this job is a
+# deploy of code that was reviewed. Pull requests never reach this workflow.
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker-deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy mindurset-worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://mindurset-worker.chrisg661.workers.dev
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      HEALTH_URL: https://mindurset-worker.chrisg661.workers.dev/v1/health
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Contract tests
+        run: npm test
+
+      - name: Apply D1 migrations
+        run: npx wrangler d1 migrations apply mindurset-mirror --remote
+
+      - name: Deploy with the build sha
+        run: npx wrangler deploy --var BUILD_SHA:${GITHUB_SHA}
+
+      - name: Prove the deployed build answers
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            if body=$(curl -fsS "$HEALTH_URL"); then
+              echo "$body"
+              echo "$body" | jq -e --arg sha "$GITHUB_SHA" '.ok == true and .build == $sha'
+              exit 0
+            fi
+            echo "attempt $attempt: health not ready, retrying in 5s"
+            sleep 5
+          done
+          echo "::error::/v1/health did not report build $GITHUB_SHA after 6 attempts"
+          exit 1

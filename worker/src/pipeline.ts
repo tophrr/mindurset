@@ -46,6 +46,8 @@ export interface Env {
   DEV_MODEL?: string;
   /** Platform rate limiting binding declared as [[ratelimits]] in wrangler.toml. */
   RATE_LIMITER?: RateLimiter;
+  /** Commit the deployed build came from; the deploy workflow injects it. */
+  BUILD_SHA?: string;
 }
 
 /** The shape of the Workers Rate Limiting binding, minus the Cloudflare types. */
@@ -312,9 +314,9 @@ function renderedText(draft: NormalisedDraft): string {
   );
 }
 
-/** Liveness only: the corpus and the prompt module are loaded, so the pipeline is routable. */
-export function health(): { ok: true } {
-  return { ok: true };
+/** Liveness, plus the commit the deployed build came from. */
+export function health(env: Env = {}): { ok: true; build: string } {
+  return { ok: true, build: env.BUILD_SHA?.trim() || "dev" };
 }
 
 function selectModelClient(env: Env): ModelClient | null {

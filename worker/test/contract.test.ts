@@ -37,11 +37,18 @@ describe("the frozen schema", () => {
 });
 
 describe("mindurset-worker contract stub", () => {
-  it('GET /v1/health returns {"ok":true}', async () => {
+  it("GET /v1/health reports liveness and the build", async () => {
     const res = await worker.fetch(new Request("http://stub.test/v1/health"));
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("application/json");
-    expect(await res.json()).toEqual({ ok: true });
+    expect(await res.json()).toEqual({ ok: true, build: "dev" });
+  });
+
+  it("GET /v1/health echoes the build sha the deploy workflow injects", async () => {
+    const res = await worker.fetch(new Request("http://stub.test/v1/health"), {
+      BUILD_SHA: "abc1234",
+    });
+    expect(await res.json()).toEqual({ ok: true, build: "abc1234" });
   });
 
   it("POST /v1/reframe returns a body the schema accepts", async () => {
