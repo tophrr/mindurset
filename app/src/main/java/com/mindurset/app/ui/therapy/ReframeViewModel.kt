@@ -68,6 +68,11 @@ constructor(
         val finished: Boolean = false,
         /** True while the Worker is being asked for a reading. */
         val generating: Boolean = false,
+        /**
+         * True once a reading has been asked for, whether or not one arrived. The screen may only
+         * call itself offline after this: before the first request there is nothing to fall back from.
+         */
+        val attempted: Boolean = false,
         /** True once a grounded answer arrived; the screen then stops calling itself offline. */
         val generated: Boolean = false,
         /** The thinking pattern the Worker named, in the person's own language. */
@@ -263,7 +268,8 @@ constructor(
      */
     private suspend fun requestGeneration(thought: String, sessionId: String) {
         val client = generation ?: return
-        _state.update { it.copy(generating = true) }
+        // A build with no endpoint never asks, so it never counts as having tried.
+        _state.update { it.copy(generating = true, attempted = true) }
         try {
             val response = client.reframe(thought)
             val classifierLevel = response.classifierLevel()
@@ -366,6 +372,8 @@ constructor(
                 thought = content(ROLE_THOUGHT),
                 evidence = content(ROLE_EVIDENCE),
                 alternative = content(ROLE_ALTERNATIVE),
+                // A submitted thought with no generation row means the earlier attempt failed.
+                attempted = generationRow == null && active.currentStep > 0,
                 generated = generationRow != null,
                 distortion = lines.firstOrNull().orEmpty(),
                 perspectives = lines.drop(1),
