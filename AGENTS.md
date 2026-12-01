@@ -9,7 +9,7 @@ repository, this file wins.
 
 ## What this repository is
 
-The native Android client for Mind-Ur-Set: Kotlin, Jetpack Compose, Room, DataStore, manual
+The native Android client for Mind-Ur-Set: Kotlin, Jetpack Compose, Room, DataStore, Hilt for
 dependency injection. One Gradle module, `:app`, application id `com.mindurset.app`.
 
 Check-ins, reflections, actions and journal entries are stored on the device. The Companion chat is
