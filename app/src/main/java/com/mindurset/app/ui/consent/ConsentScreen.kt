@@ -20,10 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.ui.common.AppCard
 import com.mindurset.app.ui.theme.MutedGray
 import com.mindurset.app.ui.theme.NavyInk
@@ -35,14 +34,7 @@ import com.mindurset.app.ui.theme.NavyInk
  */
 @Composable
 fun ConsentRoute(onAgreed: () -> Unit, onLater: () -> Unit) {
-    val container = LocalAppContainer.current
-    val viewModel: ConsentViewModel = viewModel {
-        ConsentViewModel(
-            consentRepository = container.consentRepository,
-            sessionStore = container.sessionStore,
-            authRepository = container.authRepository,
-        )
-    }
+    val viewModel: ConsentViewModel = hiltViewModel()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
 
     ConsentContent(

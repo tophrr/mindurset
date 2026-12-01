@@ -32,10 +32,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.model.OutreachEntryPoint
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.ui.common.AppCard
@@ -54,29 +53,13 @@ import com.mindurset.app.ui.theme.PaleBlue
  */
 @Composable
 fun ReframeScreen(onBack: () -> Unit, onFinished: () -> Unit, onCrisis: (RiskLevel, Boolean) -> Unit = { _, _ -> }) {
-    val container = LocalAppContainer.current
-    val vm: ReframeViewModel = viewModel {
-        ReframeViewModel(
-            sessions = container.sessionRepository,
-            actions = container.microActionRepository,
-            sessionStore = container.sessionStore,
-            generation = container.generationClient,
-            summaryScheduler = container.summaryWorker,
-            safetyRepository = container.safetyRepository,
-        )
-    }
+    val vm: ReframeViewModel = hiltViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val crisis by vm.crisisLevel.collectAsStateWithLifecycle()
     val crisisThirdParty by vm.crisisThirdParty.collectAsStateWithLifecycle()
     val asq by vm.asq.collectAsStateWithLifecycle()
     val keyboardController = LocalSoftwareKeyboardController.current
-    val contactViewModel: CrisisContactViewModel = viewModel {
-        CrisisContactViewModel(
-            repository = container.trustedContactRepository,
-            sessionStore = container.sessionStore,
-            safetyRepository = container.safetyRepository,
-        )
-    }
+    val contactViewModel: CrisisContactViewModel = hiltViewModel()
     val contactState by contactViewModel.state.collectAsStateWithLifecycle()
     var outreachSheetOpen by rememberSaveable { mutableStateOf(false) }
     val defaultOutreachDraft = stringResource(R.string.outreach_draft_default_reframe)

@@ -4,7 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import com.mindurset.app.MindUrSetApp
+import com.mindurset.app.di.SeedEntryPoint
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,21 +39,19 @@ class DemoSeedReceiver : BroadcastReceiver() {
             return
         }
         val pending = goAsync()
-        val app = context.applicationContext as? MindUrSetApp
-        if (app == null) {
-            Log.w(TAG, "ignored: application is not MindUrSetApp")
-            pending.finish()
-            return
-        }
-        val container = app.container
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope.launch {
             try {
                 when (action) {
-                    ACTION_SEED -> DemoSeeder.seed(container, anchorMillis = System.currentTimeMillis())
+                    ACTION_SEED -> DemoSeeder.seed(context, anchorMillis = System.currentTimeMillis())
 
                     ACTION_CLEAR -> {
-                        val result = container.localDataWiper.wipeAll()
+                        val wiper =
+                            EntryPointAccessors.fromApplication(
+                                context.applicationContext,
+                                SeedEntryPoint::class.java,
+                            ).localDataWiper()
+                        val result = wiper.wipeAll()
                         Log.i(TAG, "cleared: $result")
                     }
                 }

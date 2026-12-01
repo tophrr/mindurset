@@ -35,10 +35,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.model.OnboardingFocus
 import com.mindurset.app.domain.model.OnboardingSummaryKey
@@ -56,14 +55,7 @@ import com.mindurset.app.ui.theme.SuccessGreen
 
 @Composable
 fun OnboardingScreen(onFinished: () -> Unit) {
-    val container = LocalAppContainer.current
-    val vm: OnboardingViewModel = viewModel {
-        OnboardingViewModel(
-            baselineRepository = container.onboardingBaselineRepository,
-            preferencesStore = container.preferencesStore,
-            sessionStore = container.sessionStore,
-        )
-    }
+    val vm: OnboardingViewModel = hiltViewModel()
     val state by vm.uiState.collectAsStateWithLifecycle()
 
     BackHandler(enabled = state.step == OnboardingStep.BASELINE) {

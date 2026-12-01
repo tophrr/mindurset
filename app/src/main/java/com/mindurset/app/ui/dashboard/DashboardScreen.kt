@@ -44,10 +44,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.model.CheckIn
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.model.JournalEntry
@@ -91,23 +90,9 @@ fun DashboardScreen(
     onOpenActions: () -> Unit,
     onOpenDrawer: () -> Unit,
 ) {
-    val container = LocalAppContainer.current
-    val vm: DashboardViewModel = viewModel {
-        DashboardViewModel(
-            container.journalRepository,
-            container.checkInRepository,
-            container.profileRepository,
-            container.sessionStore,
-        )
-    }
+    val vm: DashboardViewModel = hiltViewModel()
     val state by vm.uiState.collectAsStateWithLifecycle()
-    val contactViewModel: CrisisContactViewModel = viewModel {
-        CrisisContactViewModel(
-            repository = container.trustedContactRepository,
-            sessionStore = container.sessionStore,
-            safetyRepository = container.safetyRepository,
-        )
-    }
+    val contactViewModel: CrisisContactViewModel = hiltViewModel()
     val contactState by contactViewModel.state.collectAsStateWithLifecycle()
     var outreachSheetOpen by rememberSaveable { mutableStateOf(false) }
     val defaultOutreachDraft = stringResource(R.string.outreach_draft_default_home)

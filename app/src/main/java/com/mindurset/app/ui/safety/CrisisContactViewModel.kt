@@ -2,6 +2,7 @@ package com.mindurset.app.ui.safety
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindurset.app.di.NewId
 import com.mindurset.app.domain.model.OutreachEntryPoint
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.domain.model.SafetyEvent
@@ -9,6 +10,7 @@ import com.mindurset.app.domain.model.TrustedContact
 import com.mindurset.app.domain.repository.SafetyRepository
 import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.repository.TrustedContactRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
+import javax.inject.Inject
 
 /**
  * State for the trusted-contact sheet, shared between the crisis card (S-91) and everyday
@@ -37,12 +40,15 @@ data class TrustedContactState(
     val canSendOutreach: Boolean get() = contact != null && draftMessage.isNotBlank()
 }
 
-class CrisisContactViewModel(
+@HiltViewModel
+class CrisisContactViewModel
+@Inject
+constructor(
     private val repository: TrustedContactRepository,
     private val sessionStore: SessionStore,
     private val safetyRepository: SafetyRepository? = null,
     private val now: () -> Long = System::currentTimeMillis,
-    private val newId: () -> String = { UUID.randomUUID().toString() },
+    @NewId private val newId: () -> String = { UUID.randomUUID().toString() },
     externalScope: CoroutineScope? = null,
 ) : ViewModel() {
     private val scope: CoroutineScope = externalScope ?: viewModelScope

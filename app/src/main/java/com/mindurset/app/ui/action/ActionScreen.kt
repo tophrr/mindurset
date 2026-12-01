@@ -34,10 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.model.MicroAction
 import com.mindurset.app.ui.common.AppCard
 import com.mindurset.app.ui.common.FloatingNavSpace
@@ -51,13 +50,7 @@ import com.mindurset.app.ui.theme.NavyInk
 
 @Composable
 fun ActionScreen(onBack: () -> Unit) {
-    val container = LocalAppContainer.current
-    val actionViewModel: ActionViewModel = viewModel {
-        ActionViewModel(
-            actions = container.microActionRepository,
-            sessionStore = container.sessionStore,
-        )
-    }
+    val actionViewModel: ActionViewModel = hiltViewModel()
     val state by actionViewModel.uiState.collectAsStateWithLifecycle()
     val editorError by actionViewModel.editorError.collectAsStateWithLifecycle()
 

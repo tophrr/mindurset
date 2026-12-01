@@ -31,10 +31,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.safety.CrisisResources
 import com.mindurset.app.ui.common.AppCard
@@ -56,13 +55,7 @@ import com.mindurset.app.ui.theme.NavyInk
 fun CrisisRoute(level: RiskLevel = RiskLevel.L3, thirdParty: Boolean = false, onAcknowledge: () -> Unit) {
     BackHandler(enabled = true) { /* acknowledgement, not the back gesture, leaves this screen */ }
 
-    val container = LocalAppContainer.current
-    val contactViewModel: CrisisContactViewModel = viewModel {
-        CrisisContactViewModel(
-            repository = container.trustedContactRepository,
-            sessionStore = container.sessionStore,
-        )
-    }
+    val contactViewModel: CrisisContactViewModel = hiltViewModel()
     val contactState by contactViewModel.state.collectAsStateWithLifecycle()
     var sheetOpen by remember { mutableStateOf(false) }
 

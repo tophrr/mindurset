@@ -9,12 +9,14 @@ import com.mindurset.app.domain.backup.BackupResult
 import com.mindurset.app.domain.backup.BackupUploadReceipt
 import com.mindurset.app.domain.repository.EncryptedBackupRepository
 import com.mindurset.app.domain.repository.SessionStore
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 data class EncryptedBackupUiState(
     val selectedTab: Int = 0,
@@ -42,7 +44,10 @@ data class EncryptedBackupUiState(
  * Coordinates client-side encrypted backup upload and confirmed non-destructive restore.
  * Passphrases stay strictly in transient in-memory state and are cleared once used.
  */
-class EncryptedBackupViewModel(
+@HiltViewModel
+class EncryptedBackupViewModel
+@Inject
+constructor(
     private val backupRepository: EncryptedBackupRepository,
     private val sessionStore: SessionStore,
     externalScope: CoroutineScope? = null,

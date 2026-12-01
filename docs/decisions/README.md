@@ -30,3 +30,4 @@ Deciders:
 | 0006 | The trusted contact stays local | accepted |
 | 0007 | The ASQ step asks the published items and keeps no answers | accepted |
 | 0008 | A vector index for retrieval, and when the build catches up | accepted |
+| 0009 | Hilt replaces the manual dependency container | accepted |

@@ -1,15 +1,13 @@
 package com.mindurset.app.ui.reflection
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mindurset.app.data.local.JournalDraft
-import com.mindurset.app.data.local.JournalDraftStore
+import com.mindurset.app.domain.model.JournalDraft
 import com.mindurset.app.domain.model.JournalEntry
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.domain.model.SafetyEvent
+import com.mindurset.app.domain.repository.JournalDraftRepository
 import com.mindurset.app.domain.repository.JournalRepository
 import com.mindurset.app.domain.repository.SafetyRepository
 import com.mindurset.app.domain.repository.SessionStore
@@ -17,77 +15,75 @@ import com.mindurset.app.domain.usecase.ValidateReflection
 import com.mindurset.app.safety.AsqFlow
 import com.mindurset.app.safety.RiskScreening
 import com.mindurset.app.ui.common.DraftDebouncer
+import com.mindurset.app.ui.navigation.Routes
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
+import javax.inject.Inject
 
 private const val SAFETY_EVENT_RETENTION_MILLIS = 30L * 24 * 60 * 60 * 1000
+
+data class ReflectionFormUiState(
+    val crisisLevel: RiskLevel? = null,
+    val crisisThirdParty: Boolean = false,
+    /**
+     * Set when the floor found ambiguous hopelessness (L2): the entry is held back until the four
+     * screening items are answered, because a yes moves it to the crisis card and a no lets it save.
+     */
+    val asq: AsqFlow.State? = null,
+    val challenge: String = "",
+    val reframe: String = "",
+    val gratitude: String = "",
+    val challengeTouched: Boolean = false,
+    val reframeTouched: Boolean = false,
+    val gratitudeTouched: Boolean = false,
+    val isLoading: Boolean = false,
+    val notFound: Boolean = false,
+    val isSaving: Boolean = false,
+) {
+    val validation: ValidateReflection.Result
+        get() = ValidateReflection.validate(challenge, reframe, gratitude)
+
+    val isValid: Boolean
+        get() = validation.isValid
+}
 
 /**
  * Holds the create/edit form state. Living in a ViewModel means the text
  * survives rotation (requirement) instead of being lost with `remember`.
  */
-class ReflectionFormViewModel(
-    private val entryId: String?,
+@HiltViewModel
+class ReflectionFormViewModel
+@Inject
+constructor(
+    savedStateHandle: SavedStateHandle,
     private val journalRepository: JournalRepository,
     private val sessionStore: SessionStore,
     private val safetyRepository: SafetyRepository,
-    private val draftStore: JournalDraftStore,
+    private val draftStore: JournalDraftRepository,
     private val clock: () -> Long = System::currentTimeMillis,
     externalScope: CoroutineScope? = null,
 ) : ViewModel() {
+    private val entryId: String? = savedStateHandle.get<String>(Routes.ARG_ENTRY_ID)
     private val scope: CoroutineScope = externalScope ?: viewModelScope
     private val draftDebouncer = DraftDebouncer(scope, DRAFT_DEBOUNCE_MILLIS)
     val isEdit: Boolean = entryId != null
 
-    var crisisLevel by mutableStateOf<RiskLevel?>(null)
-        private set
-
-    var crisisThirdParty by mutableStateOf(false)
-        private set
-
-    /**
-     * Set when the floor found ambiguous hopelessness (L2): the entry is held back until the four
-     * screening items are answered, because a yes moves it to the crisis card and a no lets it save.
-     */
-    var asq by mutableStateOf<AsqFlow.State?>(null)
-        private set
-
-    var challenge by mutableStateOf("")
-        private set
-    var reframe by mutableStateOf("")
-        private set
-    var gratitude by mutableStateOf("")
-        private set
-
-    var challengeTouched by mutableStateOf(false)
-        private set
-    var reframeTouched by mutableStateOf(false)
-        private set
-    var gratitudeTouched by mutableStateOf(false)
-        private set
-
-    var isLoading by mutableStateOf(isEdit)
-        private set
-    var notFound by mutableStateOf(false)
-        private set
-    var isSaving by mutableStateOf(false)
-        private set
+    private val _uiState = MutableStateFlow(ReflectionFormUiState(isLoading = isEdit))
+    val uiState: StateFlow<ReflectionFormUiState> = _uiState.asStateFlow()
 
     private var original: JournalEntry? = null
     private var pending: PendingEntry? = null
 
-    val validation: ValidateReflection.Result
-        get() = ValidateReflection.validate(challenge, reframe, gratitude)
-
-    val isValid: Boolean get() = validation.isValid
-
     /** Called when Save is pressed on an invalid form, so every field error becomes visible. */
     fun markAllTouched() {
-        challengeTouched = true
-        reframeTouched = true
-        gratitudeTouched = true
+        _uiState.update { it.copy(challengeTouched = true, reframeTouched = true, gratitudeTouched = true) }
     }
 
     init {
@@ -102,9 +98,13 @@ class ReflectionFormViewModel(
         scope.launch {
             val draft = draftStore.load(entryId = null, nowMillis = clock())
             if (draft != null && draftDebouncer.canRestore()) {
-                challenge = draft.challenge
-                reframe = draft.reframe
-                gratitude = draft.gratitude
+                _uiState.update {
+                    it.copy(
+                        challenge = draft.challenge,
+                        reframe = draft.reframe,
+                        gratitude = draft.gratitude,
+                    )
+                }
             }
         }
     }
@@ -113,62 +113,73 @@ class ReflectionFormViewModel(
         scope.launch {
             val entry = journalRepository.observeById(id).first()
             if (entry == null) {
-                notFound = true
+                _uiState.update { it.copy(notFound = true) }
                 draftStore.clear(id)
             } else {
                 original = entry
                 val draft = draftStore.load(entryId = id, nowMillis = clock())
                 if (draftDebouncer.canRestore()) {
                     if (draft != null) {
-                        challenge = draft.challenge
-                        reframe = draft.reframe
-                        gratitude = draft.gratitude
+                        _uiState.update {
+                            it.copy(
+                                challenge = draft.challenge,
+                                reframe = draft.reframe,
+                                gratitude = draft.gratitude,
+                            )
+                        }
                     } else {
-                        challenge = entry.challenge
-                        reframe = entry.reframe
-                        gratitude = entry.gratitude
+                        _uiState.update {
+                            it.copy(
+                                challenge = entry.challenge,
+                                reframe = entry.reframe,
+                                gratitude = entry.gratitude,
+                            )
+                        }
                     }
                 }
             }
-            isLoading = false
+            _uiState.update { it.copy(isLoading = false) }
         }
     }
 
     fun onChallengeChange(value: String) {
-        challengeTouched = true
-        if (challenge == value) return
-        challenge = value
+        _uiState.update { it.copy(challengeTouched = true) }
+        if (_uiState.value.challenge == value) return
+        _uiState.update { it.copy(challenge = value) }
         onDraftChanged()
     }
 
     fun onReframeChange(value: String) {
-        reframeTouched = true
-        if (reframe == value) return
-        reframe = value
+        _uiState.update { it.copy(reframeTouched = true) }
+        if (_uiState.value.reframe == value) return
+        _uiState.update { it.copy(reframe = value) }
         onDraftChanged()
     }
 
     fun onGratitudeChange(value: String) {
-        gratitudeTouched = true
-        if (gratitude == value) return
-        gratitude = value
+        _uiState.update { it.copy(gratitudeTouched = true) }
+        if (_uiState.value.gratitude == value) return
+        _uiState.update { it.copy(gratitude = value) }
         onDraftChanged()
     }
 
     private fun onDraftChanged() {
         draftDebouncer.schedule {
+            val state = _uiState.value
             val matchesOriginal =
-                original?.let { it.challenge == challenge && it.reframe == reframe && it.gratitude == gratitude }
-                    ?: (challenge.isEmpty() && reframe.isEmpty() && gratitude.isEmpty())
+                original?.let {
+                    it.challenge == state.challenge && it.reframe == state.reframe &&
+                        it.gratitude == state.gratitude
+                } ?: (state.challenge.isEmpty() && state.reframe.isEmpty() && state.gratitude.isEmpty())
             if (matchesOriginal) {
                 draftStore.clear(entryId)
             } else {
                 draftStore.save(
                     JournalDraft(
                         entryId = entryId,
-                        challenge = challenge,
-                        reframe = reframe,
-                        gratitude = gratitude,
+                        challenge = state.challenge,
+                        reframe = state.reframe,
+                        gratitude = state.gratitude,
                         updatedAtMillis = clock(),
                     ),
                 )
@@ -182,26 +193,26 @@ class ReflectionFormViewModel(
 
     /** Inserts (new UUID) or updates the row, then calls [onSaved]. */
     fun save(onSaved: () -> Unit) {
-        challengeTouched = true
-        reframeTouched = true
-        gratitudeTouched = true
-        if (!isValid || isSaving) return
-        isSaving = true
+        _uiState.update { it.copy(challengeTouched = true, reframeTouched = true, gratitudeTouched = true) }
+        val current = _uiState.value
+        if (!current.isValid || current.isSaving) return
+        _uiState.update { it.copy(isSaving = true) }
         scope.launch {
             val session = sessionStore.current()
             if (session == null) {
-                isSaving = false
+                _uiState.update { it.copy(isSaving = false) }
                 return@launch
             }
+            val state = _uiState.value
             val now = System.currentTimeMillis()
             val previous = original
             val entry =
                 JournalEntry(
                     id = previous?.id ?: UUID.randomUUID().toString(),
                     userId = previous?.userId ?: session.userId,
-                    challenge = challenge.trim(),
-                    reframe = reframe.trim(),
-                    gratitude = gratitude.trim(),
+                    challenge = state.challenge.trim(),
+                    reframe = state.reframe.trim(),
+                    gratitude = state.gratitude.trim(),
                     createdAt = previous?.createdAt ?: now,
                     updatedAt = now,
                 )
@@ -224,21 +235,22 @@ class ReflectionFormViewModel(
                         retentionUntil = at + SAFETY_EVENT_RETENTION_MILLIS,
                     ),
                 )
-                isSaving = false
+                _uiState.update { it.copy(isSaving = false) }
                 if (screening.level >= RiskLevel.L3) {
-                    crisisThirdParty = screening.thirdParty
-                    crisisLevel = screening.level
+                    _uiState.update {
+                        it.copy(crisisThirdParty = screening.thirdParty, crisisLevel = screening.level)
+                    }
                 } else {
                     // L2 is the ambiguous rung: the ASQ items decide, not the phrase table alone.
                     // The entry, new or edited, is held in memory and never reaches Room here.
                     pending = PendingEntry(entry = entry, thirdParty = screening.thirdParty, onSaved = onSaved)
-                    asq = AsqFlow.State()
+                    _uiState.update { it.copy(asq = AsqFlow.State()) }
                 }
                 return@launch
             }
             journalRepository.upsert(entry)
             clearDraft()
-            isSaving = false
+            _uiState.update { it.copy(isSaving = false) }
             onSaved()
         }
     }
@@ -248,21 +260,20 @@ class ReflectionFormViewModel(
      * positive one records an L3 safety event and hands over to the crisis card.
      */
     fun answerAsq(yes: Boolean) {
-        val state = asq ?: return
+        val state = _uiState.value.asq ?: return
         val question = AsqFlow.nextQuestion(state) ?: return
         val next = AsqFlow.answer(state, question.id, yes)
         val result = AsqFlow.result(next)
         if (result == null) {
-            asq = next
+            _uiState.update { it.copy(asq = next) }
             return
         }
         val held = pending
         pending = null
-        asq = null
-        isSaving = true
+        _uiState.update { it.copy(asq = null, isSaving = true) }
         scope.launch {
             if (held == null) {
-                isSaving = false
+                _uiState.update { it.copy(isSaving = false) }
                 return@launch
             }
             if (result.level >= RiskLevel.L3) {
@@ -278,22 +289,21 @@ class ReflectionFormViewModel(
                         retentionUntil = at + SAFETY_EVENT_RETENTION_MILLIS,
                     ),
                 )
-                isSaving = false
-                crisisThirdParty = held.thirdParty
-                crisisLevel = RiskLevel.L3
+                _uiState.update {
+                    it.copy(isSaving = false, crisisThirdParty = held.thirdParty, crisisLevel = RiskLevel.L3)
+                }
                 return@launch
             }
             journalRepository.upsert(held.entry)
             clearDraft()
-            isSaving = false
+            _uiState.update { it.copy(isSaving = false) }
             held.onSaved()
         }
     }
 
     /** Clears the flag after the crisis card was shown, so it does not repeat. */
     fun acknowledgeCrisis() {
-        crisisLevel = null
-        crisisThirdParty = false
+        _uiState.update { it.copy(crisisLevel = null, crisisThirdParty = false) }
     }
 
     /** The entry and the callback that the ASQ step holds while it asks its questions. */

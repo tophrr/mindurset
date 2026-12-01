@@ -2,6 +2,7 @@ package com.mindurset.app.ui.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindurset.app.di.NewId
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.model.OnboardingBaseline
 import com.mindurset.app.domain.model.OnboardingFocus
@@ -12,6 +13,7 @@ import com.mindurset.app.domain.model.ValidateOnboardingBaseline
 import com.mindurset.app.domain.repository.OnboardingBaselineRepository
 import com.mindurset.app.domain.repository.PreferencesStore
 import com.mindurset.app.domain.repository.SessionStore
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
+import javax.inject.Inject
 
 enum class OnboardingStep {
     INTRO,
@@ -51,12 +54,15 @@ data class OnboardingUiState(
  * Drives the three-step first-run onboarding flow. Selections and saved answers are never logged
  * (NFR-08), and skipping records completion without writing a baseline row.
  */
-class OnboardingViewModel(
+@HiltViewModel
+class OnboardingViewModel
+@Inject
+constructor(
     private val baselineRepository: OnboardingBaselineRepository,
     private val preferencesStore: PreferencesStore,
     private val sessionStore: SessionStore,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val newId: () -> String = { UUID.randomUUID().toString() },
+    @NewId private val newId: () -> String = { UUID.randomUUID().toString() },
     externalScope: CoroutineScope? = null,
 ) : ViewModel() {
     private val scope: CoroutineScope = externalScope ?: viewModelScope

@@ -49,10 +49,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.model.JournalEntry
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.domain.usecase.ValidateReflection
@@ -94,10 +93,7 @@ private val CalendarPalette = listOf(NavyDeep, MoodAnxious, MoodCalm, MoodHappy,
 
 @Composable
 fun ReflectionListScreen(onNew: () -> Unit, onOpen: (String) -> Unit, onBack: () -> Unit, onOpenDrawer: () -> Unit) {
-    val container = LocalAppContainer.current
-    val viewModel: ReflectionListViewModel = viewModel {
-        ReflectionListViewModel(container.journalRepository, container.sessionStore)
-    }
+    val viewModel: ReflectionListViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -393,26 +389,17 @@ private fun ReflectionCalendar(entries: List<JournalEntry>, onOpen: (String) -> 
 
 @Composable
 fun ReflectionFormScreen(
-    entryId: String?,
     onSaved: () -> Unit,
     onBack: () -> Unit,
     onCrisis: (RiskLevel, Boolean) -> Unit = { _, _ -> onSaved() },
 ) {
-    val container = LocalAppContainer.current
-    val viewModel: ReflectionFormViewModel = viewModel {
-        ReflectionFormViewModel(
-            entryId = entryId,
-            journalRepository = container.journalRepository,
-            sessionStore = container.sessionStore,
-            safetyRepository = container.safetyRepository,
-            draftStore = container.journalDraftStore,
-        )
-    }
+    val viewModel: ReflectionFormViewModel = hiltViewModel()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(viewModel.crisisLevel) {
-        val level = viewModel.crisisLevel
+    LaunchedEffect(state.crisisLevel) {
+        val level = state.crisisLevel
         if (level != null) {
-            val thirdParty = viewModel.crisisThirdParty
+            val thirdParty = state.crisisThirdParty
             viewModel.acknowledgeCrisis()
             onCrisis(level, thirdParty)
         }
@@ -440,7 +427,7 @@ fun ReflectionFormScreen(
             )
         },
     ) { innerPadding ->
-        val asqState = viewModel.asq
+        val asqState = state.asq
         if (asqState != null) {
             // The entry is held in the ViewModel while the ladder asks, so leaving here saves nothing.
             AsqPanel(
@@ -450,13 +437,14 @@ fun ReflectionFormScreen(
             )
         } else {
             when {
-                viewModel.isLoading -> LoadingState(label = stringResource(R.string.loading))
+                state.isLoading -> LoadingState(label = stringResource(R.string.loading))
 
-                viewModel.notFound -> ErrorState(
+                state.notFound -> ErrorState(
                     message = stringResource(R.string.reflection_detail_not_found),
                 )
 
                 else -> ReflectionFormBody(
+                    state = state,
                     viewModel = viewModel,
                     contentPadding = innerPadding,
                     onSaved = onSaved,
@@ -467,11 +455,8 @@ fun ReflectionFormScreen(
 }
 
 @Composable
-fun ReflectionDetailScreen(entryId: String, onEdit: () -> Unit, onBack: () -> Unit) {
-    val container = LocalAppContainer.current
-    val viewModel: ReflectionDetailViewModel = viewModel {
-        ReflectionDetailViewModel(entryId, container.journalRepository)
-    }
+fun ReflectionDetailScreen(onEdit: () -> Unit, onBack: () -> Unit) {
+    val viewModel: ReflectionDetailViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showDeleteDialog by remember { mutableStateOf(false) }
 
@@ -550,11 +535,12 @@ fun ReflectionDetailScreen(entryId: String, onEdit: () -> Unit, onBack: () -> Un
 
 @Composable
 private fun ReflectionFormBody(
+    state: ReflectionFormUiState,
     viewModel: ReflectionFormViewModel,
     contentPadding: PaddingValues,
     onSaved: () -> Unit,
 ) {
-    val errors = viewModel.validation.errors
+    val errors = state.validation.errors
     val challengeError = errors[ValidateReflection.Field.CHALLENGE]
     val reframeError = errors[ValidateReflection.Field.REFRAME]
     val gratitudeError = errors[ValidateReflection.Field.GRATITUDE]
@@ -576,44 +562,44 @@ private fun ReflectionFormBody(
 
         AppCard {
             OutlinedTextField(
-                value = viewModel.challenge,
+                value = state.challenge,
                 onValueChange = viewModel::onChallengeChange,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.reflection_field_challenge)) },
                 placeholder = { Text(stringResource(R.string.reflection_field_challenge_hint)) },
-                isError = viewModel.challengeTouched && challengeError != null,
-                supportingText = fieldSupportingText(viewModel.challengeTouched, challengeError),
+                isError = state.challengeTouched && challengeError != null,
+                supportingText = fieldSupportingText(state.challengeTouched, challengeError),
                 minLines = 3,
             )
 
             OutlinedTextField(
-                value = viewModel.reframe,
+                value = state.reframe,
                 onValueChange = viewModel::onReframeChange,
                 modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
                 label = { Text(stringResource(R.string.reflection_field_reframe)) },
                 placeholder = { Text(stringResource(R.string.reflection_field_reframe_hint)) },
-                isError = viewModel.reframeTouched && reframeError != null,
-                supportingText = fieldSupportingText(viewModel.reframeTouched, reframeError),
+                isError = state.reframeTouched && reframeError != null,
+                supportingText = fieldSupportingText(state.reframeTouched, reframeError),
                 minLines = 2,
             )
 
             OutlinedTextField(
-                value = viewModel.gratitude,
+                value = state.gratitude,
                 onValueChange = viewModel::onGratitudeChange,
                 modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
                 label = { Text(stringResource(R.string.reflection_field_gratitude)) },
                 placeholder = { Text(stringResource(R.string.reflection_field_gratitude_hint)) },
-                isError = viewModel.gratitudeTouched && gratitudeError != null,
-                supportingText = fieldSupportingText(viewModel.gratitudeTouched, gratitudeError),
+                isError = state.gratitudeTouched && gratitudeError != null,
+                supportingText = fieldSupportingText(state.gratitudeTouched, gratitudeError),
                 minLines = 2,
             )
         }
 
         Button(
             onClick = {
-                if (viewModel.isValid) viewModel.save(onSaved) else viewModel.markAllTouched()
+                if (state.isValid) viewModel.save(onSaved) else viewModel.markAllTouched()
             },
-            enabled = !viewModel.isSaving,
+            enabled = !state.isSaving,
             modifier = Modifier.fillMaxWidth().height(54.dp),
             shape = RoundedCornerShape(28.dp),
             colors = ButtonDefaults.buttonColors(

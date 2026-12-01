@@ -46,12 +46,16 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.mindurset.app.R
-import com.mindurset.app.di.AppContainer
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.model.ConsentPolicy
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.domain.model.UserProfile
+import com.mindurset.app.domain.repository.AuthRepository
+import com.mindurset.app.domain.repository.ConsentRepository
+import com.mindurset.app.domain.repository.PreferencesStore
+import com.mindurset.app.domain.repository.ProfileRepository
+import com.mindurset.app.domain.repository.ReminderScheduler
+import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.usecase.EntryDestination
 import com.mindurset.app.domain.usecase.ResolveEntryDestination
 import com.mindurset.app.ui.action.ActionScreen
@@ -88,7 +92,12 @@ import kotlinx.coroutines.launch
 @Composable
 fun MindUrSetNavigation(
     startDestination: String,
-    container: AppContainer = LocalAppContainer.current,
+    sessionStore: SessionStore,
+    profileRepository: ProfileRepository,
+    consentRepository: ConsentRepository,
+    preferencesStore: PreferencesStore,
+    authRepository: AuthRepository,
+    reminderScheduler: ReminderScheduler,
     showOfflineFallbackNotice: Boolean = false,
     initialAuthErrorKey: String? = null,
     initialAuthErrorDetail: String? = null,
@@ -117,9 +126,9 @@ fun MindUrSetNavigation(
         }
     }
 
-    val session by container.sessionStore.session.collectAsState(initial = null)
+    val session by sessionStore.session.collectAsState(initial = null)
     val userProfile by remember(session?.userId) {
-        session?.userId?.let { container.profileRepository.observe(it) } ?: flowOf<UserProfile?>(null)
+        session?.userId?.let { profileRepository.observe(it) } ?: flowOf<UserProfile?>(null)
     }.collectAsState(initial = null)
     val drawerName = userProfile?.displayName?.takeIf { it.isNotBlank() }
         ?: session?.email?.substringBefore('@')?.takeIf { it.isNotBlank() }
@@ -153,13 +162,13 @@ fun MindUrSetNavigation(
     val authScope = rememberCoroutineScope()
     val afterAuth: () -> Unit = {
         authScope.launch {
-            val userId = container.sessionStore.current()?.userId
+            val userId = sessionStore.current()?.userId
             val granted =
                 userId != null &&
-                    container.consentRepository
+                    consentRepository
                         .find(userId, ConsentPolicy.KIND)
                         ?.let { it.revokedAt == null } == true
-            val onboarded = if (granted) container.preferencesStore.onboardingCompleted.first() else false
+            val onboarded = if (granted) preferencesStore.onboardingCompleted.first() else false
             when (
                 ResolveEntryDestination.resolve(
                     hasSession = userId != null,
@@ -180,17 +189,17 @@ fun MindUrSetNavigation(
     }
     val performLogout: (Boolean) -> Unit = { deleteLocalData ->
         scope.launch {
-            val session = container.sessionStore.current()
+            val session = sessionStore.current()
             if (deleteLocalData && session != null) {
-                container.reminderScheduler.cancel()
-                container.preferencesStore.setReminderEnabled(false)
-                container.authRepository.deleteAccount(session.userId)
-                container.preferencesStore.setMemoryNote(session.userId, "")
+                reminderScheduler.cancel()
+                preferencesStore.setReminderEnabled(false)
+                authRepository.deleteAccount(session.userId)
+                preferencesStore.setMemoryNote(session.userId, "")
             } else if (session != null && !session.isAnonymous) {
-                container.authRepository.signOutRemote()
+                authRepository.signOutRemote()
             }
-            container.preferencesStore.setExplicitSignOut(true)
-            container.sessionStore.signOut()
+            preferencesStore.setExplicitSignOut(true)
+            sessionStore.signOut()
             logoutDialogVisible = false
             navController.navigate(Routes.LOGIN) { popUpTo(0) { inclusive = true } }
         }
@@ -265,11 +274,8 @@ fun MindUrSetNavigation(
                             defaultValue = null
                         },
                     ),
-                ) { entry ->
-                    val preselected = entry.arguments?.getString(Routes.ARG_EMOTION)
-                        ?.let { name -> Emotion.entries.firstOrNull { it.name == name } }
+                ) {
                     CheckInScreen(
-                        initialEmotion = preselected,
                         onDone = { navController.popBackStack() },
                         onBack = { navController.popBackStack() },
                         onStartReframe = {
@@ -289,7 +295,7 @@ fun MindUrSetNavigation(
                     ConsentRoute(
                         onAgreed = {
                             authScope.launch {
-                                if (container.preferencesStore.onboardingCompleted.first()) {
+                                if (preferencesStore.onboardingCompleted.first()) {
                                     goToDestination(Routes.DASHBOARD)
                                 } else {
                                     navController.navigate(Routes.ONBOARDING) { popUpTo(0) { inclusive = true } }
@@ -344,9 +350,8 @@ fun MindUrSetNavigation(
                             defaultValue = null
                         },
                     ),
-                ) { entry ->
+                ) {
                     ReflectionFormScreen(
-                        entryId = entry.arguments?.getString(Routes.ARG_ENTRY_ID),
                         onSaved = { navController.popBackStack() },
                         onBack = { navController.popBackStack() },
                         onCrisis = { level, thirdParty ->
@@ -362,7 +367,6 @@ fun MindUrSetNavigation(
                 ) { entry ->
                     val id = entry.arguments?.getString(Routes.ARG_ENTRY_ID).orEmpty()
                     ReflectionDetailScreen(
-                        entryId = id,
                         onEdit = { navController.navigate(Routes.reflectionForm(id)) },
                         onBack = { navController.popBackStack() },
                     )

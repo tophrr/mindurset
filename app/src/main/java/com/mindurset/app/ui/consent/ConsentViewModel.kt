@@ -2,6 +2,7 @@ package com.mindurset.app.ui.consent
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindurset.app.di.NewId
 import com.mindurset.app.domain.auth.AuthResult
 import com.mindurset.app.domain.auth.FirebaseIdentityMapper
 import com.mindurset.app.domain.model.ConsentPolicy
@@ -11,22 +12,27 @@ import com.mindurset.app.domain.repository.AuthRepository
 import com.mindurset.app.domain.repository.ConsentRepository
 import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.ui.auth.LoginViewModel
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
+import javax.inject.Inject
 
 /**
  * Reads and writes the one consent row that gates the first check-in. The record is the source of
  * truth: a revoked row keeps its id and gains a timestamp, so the history survives a withdrawal.
  */
-class ConsentViewModel(
+@HiltViewModel
+class ConsentViewModel
+@Inject
+constructor(
     private val consentRepository: ConsentRepository,
     private val sessionStore: SessionStore,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val newId: () -> String = { UUID.randomUUID().toString() },
+    @NewId private val newId: () -> String = { UUID.randomUUID().toString() },
     externalScope: CoroutineScope? = null,
     private val authRepository: AuthRepository? = null,
 ) : ViewModel() {

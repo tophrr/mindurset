@@ -1,8 +1,7 @@
 package com.mindurset.app
 
 import android.app.Application
-import com.mindurset.app.di.AppContainer
+import dagger.hilt.android.HiltAndroidApp
 
-open class MindUrSetApp : Application() {
-    val container: AppContainer by lazy { AppContainer(this) }
-}
+@HiltAndroidApp
+open class MindUrSetApp : Application()

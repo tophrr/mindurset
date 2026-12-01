@@ -48,12 +48,12 @@ class AuthViewModelsTest {
 
         vm.submit()
 
-        assertEquals(AuthErrors.PROVIDER_DISABLED, vm.uiState.formErrorKey)
-        assertTrue(vm.uiState.formErrorDetail?.contains("ERROR_OPERATION_NOT_ALLOWED") == true)
+        assertEquals(AuthErrors.PROVIDER_DISABLED, vm.uiState.value.formErrorKey)
+        assertTrue(vm.uiState.value.formErrorDetail?.contains("ERROR_OPERATION_NOT_ALLOWED") == true)
 
         vm.prepareResetDialog()
         vm.sendPasswordReset()
-        assertTrue(vm.uiState.resetSent)
+        assertTrue(vm.uiState.value.resetSent)
         assertEquals("user@example.com", repo.lastResetEmail)
     }
 

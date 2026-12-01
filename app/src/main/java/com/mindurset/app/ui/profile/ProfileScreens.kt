@@ -59,15 +59,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
 import com.mindurset.app.data.prefs.AppLocale
 import com.mindurset.app.data.reminder.ReminderNotifier
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.auth.ValidateCredentials
 import com.mindurset.app.ui.auth.AuthErrorBanner
 import com.mindurset.app.ui.auth.AuthField
@@ -102,17 +101,7 @@ fun ProfileScreen(
     onLogout: () -> Unit,
     onOpenDrawer: () -> Unit,
 ) {
-    val container = LocalAppContainer.current
-    val vm: ProfileViewModel = viewModel {
-        ProfileViewModel(
-            container.profileRepository,
-            container.authRepository,
-            container.sessionStore,
-            container.preferencesStore,
-            container.checkInRepository,
-            container.dashboardEffortRepository,
-        )
-    }
+    val vm: ProfileViewModel = hiltViewModel()
     val state by vm.uiState.collectAsStateWithLifecycle()
     val loggedOut by vm.loggedOut.collectAsStateWithLifecycle()
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
@@ -567,10 +556,7 @@ private fun LogoutDialog(onCancel: () -> Unit, onKeepData: () -> Unit, onDeleteD
 
 @Composable
 fun ProfileEditScreen(onSaved: () -> Unit, onBack: () -> Unit) {
-    val container = LocalAppContainer.current
-    val vm: ProfileEditViewModel = viewModel {
-        ProfileEditViewModel(container.profileRepository, container.sessionStore)
-    }
+    val vm: ProfileEditViewModel = hiltViewModel()
     val state by vm.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(state.saved) {
@@ -660,15 +646,9 @@ fun ProfileEditScreen(onSaved: () -> Unit, onBack: () -> Unit) {
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onDataConsent: () -> Unit = onBack, onOpenMemory: () -> Unit = {}) {
-    val container = LocalAppContainer.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val vm: SettingsViewModel = viewModel {
-        SettingsViewModel(
-            preferencesStore = container.preferencesStore,
-            reminderScheduler = container.reminderScheduler,
-        )
-    }
+    val vm: SettingsViewModel = hiltViewModel()
     val state by vm.uiState.collectAsStateWithLifecycle()
     var showReminderTimePicker by rememberSaveable { mutableStateOf(false) }
     var showQuietStartPicker by rememberSaveable { mutableStateOf(false) }

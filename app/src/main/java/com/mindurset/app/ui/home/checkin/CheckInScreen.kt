@@ -42,10 +42,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.ui.common.AppCard
@@ -71,19 +70,8 @@ fun CheckInScreen(
     onStartReframe: () -> Unit = onDone,
     onCrisis: (RiskLevel, Boolean) -> Unit = { _, _ -> onDone() },
     onOpenConsent: () -> Unit = onBack,
-    initialEmotion: Emotion? = null,
 ) {
-    val container = LocalAppContainer.current
-    val vm: CheckInViewModel = viewModel {
-        CheckInViewModel(
-            checkInRepository = container.checkInRepository,
-            sessionStore = container.sessionStore,
-            safetyRepository = container.safetyRepository,
-            consentRepository = container.consentRepository,
-            draftStore = container.checkInDraftStore,
-            initialEmotion = initialEmotion,
-        )
-    }
+    val vm: CheckInViewModel = hiltViewModel()
     val emotion by vm.emotion.collectAsStateWithLifecycle()
     val intensity by vm.intensity.collectAsStateWithLifecycle()
     val note by vm.note.collectAsStateWithLifecycle()

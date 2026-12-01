@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.mindurset.app.domain.model.JournalEntry
 import com.mindurset.app.domain.repository.JournalRepository
 import com.mindurset.app.domain.repository.SessionStore
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,13 +16,17 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import javax.inject.Inject
 
 /**
  * Reactive list state for the Daily Reflection screen. Entries come straight
  * from Room (newest first) so the list updates itself after a create or delete.
  */
+@HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
-class ReflectionListViewModel(
+class ReflectionListViewModel
+@Inject
+constructor(
     private val journalRepository: JournalRepository,
     private val sessionStore: SessionStore,
 ) : ViewModel() {

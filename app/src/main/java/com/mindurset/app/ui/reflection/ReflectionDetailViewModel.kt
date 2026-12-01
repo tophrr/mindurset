@@ -1,19 +1,30 @@
 package com.mindurset.app.ui.reflection
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mindurset.app.domain.model.JournalEntry
 import com.mindurset.app.domain.repository.JournalRepository
+import com.mindurset.app.ui.navigation.Routes
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
-/** Single-entry state plus the delete action for the detail screen. */
-class ReflectionDetailViewModel(private val entryId: String, private val journalRepository: JournalRepository) :
-    ViewModel() {
+@HiltViewModel
+class ReflectionDetailViewModel
+@Inject
+constructor(
+    savedStateHandle: SavedStateHandle,
+    private val journalRepository: JournalRepository,
+) : ViewModel() {
+    private val entryId: String = savedStateHandle.get<String>(Routes.ARG_ENTRY_ID).orEmpty()
+
     sealed interface UiState {
         data object Loading : UiState
 
@@ -24,7 +35,7 @@ class ReflectionDetailViewModel(private val entryId: String, private val journal
         data class Error(val messageKey: String) : UiState
     }
 
-    val state =
+    val state: StateFlow<UiState> =
         journalRepository
             .observeById(entryId)
             .map<JournalEntry?, UiState> { entry ->

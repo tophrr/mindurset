@@ -1,7 +1,9 @@
 package com.mindurset.app.seed
 
+import android.content.Context
 import android.util.Log
-import com.mindurset.app.di.AppContainer
+import com.mindurset.app.di.SeedEntryPoint
+import dagger.hilt.android.EntryPointAccessors
 import java.time.ZoneId
 
 /** Writes the synthetic thirty-day history into the signed-in account. Shared by the debug
@@ -9,29 +11,30 @@ import java.time.ZoneId
 object DemoSeeder {
     const val TAG = "DemoSeed"
 
-    suspend fun seed(container: AppContainer, anchorMillis: Long): Boolean {
-        val userId = container.sessionStore.current()?.userId
+    suspend fun seed(context: Context, anchorMillis: Long): Boolean {
+        val deps = EntryPointAccessors.fromApplication(context.applicationContext, SeedEntryPoint::class.java)
+        val userId = deps.sessionStore().current()?.userId
         if (userId.isNullOrBlank()) {
             Log.w(TAG, "ignored: no signed-in user to seed")
             return false
         }
         val plan = DemoSeed.build(userId = userId, anchorMillis = anchorMillis, zone = ZoneId.systemDefault())
 
-        plan.checkIns.forEach { container.checkInRepository.insert(it) }
-        plan.journals.forEach { container.journalRepository.upsert(it) }
-        plan.sessions.forEach { container.sessionRepository.save(it) }
-        plan.messages.forEach { container.sessionRepository.appendMessage(it) }
-        plan.summaries.forEach { container.sessionSummaryRepository.saveAndTrim(it, anchorMillis) }
-        plan.actions.forEach { container.microActionRepository.add(it) }
-        plan.safetyEvents.forEach { container.safetyRepository.record(it) }
-        container.onboardingBaselineRepository.save(plan.baseline)
+        plan.checkIns.forEach { deps.checkInRepository().insert(it) }
+        plan.journals.forEach { deps.journalRepository().upsert(it) }
+        plan.sessions.forEach { deps.sessionRepository().save(it) }
+        plan.messages.forEach { deps.sessionRepository().appendMessage(it) }
+        plan.summaries.forEach { deps.sessionSummaryRepository().saveAndTrim(it, anchorMillis) }
+        plan.actions.forEach { deps.microActionRepository().add(it) }
+        plan.safetyEvents.forEach { deps.safetyRepository().record(it) }
+        deps.onboardingBaselineRepository().save(plan.baseline)
 
-        container.preferencesStore.setMemoryEnabled(true)
-        container.preferencesStore.setReminderEnabled(true)
-        container.preferencesStore.setReminderHour(19)
-        container.preferencesStore.setQuietStartHour(22)
-        container.preferencesStore.setQuietEndHour(7)
-        container.reminderScheduler.scheduleDaily(19, 0)
+        deps.preferencesStore().setMemoryEnabled(true)
+        deps.preferencesStore().setReminderEnabled(true)
+        deps.preferencesStore().setReminderHour(19)
+        deps.preferencesStore().setQuietStartHour(22)
+        deps.preferencesStore().setQuietEndHour(7)
+        deps.reminderScheduler().scheduleDaily(19, 0)
 
         Log.i(
             TAG,

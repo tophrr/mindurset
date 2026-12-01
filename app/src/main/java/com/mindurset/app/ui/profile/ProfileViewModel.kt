@@ -17,6 +17,7 @@ import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.usecase.BuildMoodInsights
 import com.mindurset.app.domain.usecase.MoodInsights
 import com.mindurset.app.ui.auth.AuthErrors
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,6 +33,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import javax.inject.Inject
 
 enum class ProfileAccountNotice {
     UPGRADED,
@@ -78,8 +80,11 @@ data class ProfileUiState(
     val account: AccountSectionState = AccountSectionState(),
 )
 
+@HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
-class ProfileViewModel(
+class ProfileViewModel
+@Inject
+constructor(
     private val profileRepository: ProfileRepository,
     private val authRepository: AuthRepository,
     private val sessionStore: SessionStore,

@@ -1,8 +1,10 @@
 package com.mindurset.app.ui.home.checkin
 
+import androidx.lifecycle.SavedStateHandle
 import com.mindurset.app.data.local.CheckInDraft
 import com.mindurset.app.data.local.CheckInDraftStore
 import com.mindurset.app.data.local.isCheckInDraftExpired
+import com.mindurset.app.data.repository.CheckInDraftRepositoryImpl
 import com.mindurset.app.domain.model.CheckIn
 import com.mindurset.app.domain.model.ConsentRecord
 import com.mindurset.app.domain.model.Emotion
@@ -14,6 +16,7 @@ import com.mindurset.app.domain.repository.ConsentRepository
 import com.mindurset.app.domain.repository.SafetyRepository
 import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.safety.AsqFlow
+import com.mindurset.app.ui.navigation.Routes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -196,8 +199,10 @@ class CheckInViewModelTest {
         sessionStore = FixedSessionStore(SessionInfo(userId = "u1", email = "guest@local")),
         safetyRepository = safety,
         consentRepository = FakeConsentRepository(granted = consent),
-        draftStore = draftStore,
-        initialEmotion = initialEmotion,
+        draftStore = CheckInDraftRepositoryImpl(draftStore),
+        savedStateHandle = SavedStateHandle(
+            initialEmotion?.let { mapOf(Routes.ARG_EMOTION to it.name) } ?: emptyMap(),
+        ),
         clock = clock,
         newId = { "checkin-1" },
         externalScope = externalScope,

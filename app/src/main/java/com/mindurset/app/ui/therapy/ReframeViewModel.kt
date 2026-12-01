@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mindurset.app.data.remote.GenerationClient
 import com.mindurset.app.data.remote.GenerationResponse
+import com.mindurset.app.di.NewId
 import com.mindurset.app.domain.model.MicroAction
 import com.mindurset.app.domain.model.ReframeSession
 import com.mindurset.app.domain.model.RiskLevel
@@ -18,6 +19,7 @@ import com.mindurset.app.domain.usecase.ReframeStateMachine
 import com.mindurset.app.safety.AsqFlow
 import com.mindurset.app.safety.RiskScreening
 import com.mindurset.app.safety.Screening
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.util.UUID
+import javax.inject.Inject
 
 /**
  * The three-step reframe, stored as it goes.
@@ -40,7 +43,10 @@ import java.util.UUID
  * suggested action. A failed or ungrounded answer is not an error the person has to fix. The
  * session simply continues as the offline exercise, which is the same three fields as before.
  */
-class ReframeViewModel(
+@HiltViewModel
+class ReframeViewModel
+@Inject
+constructor(
     private val sessions: SessionRepository,
     private val actions: MicroActionRepository,
     private val sessionStore: SessionStore,
@@ -48,7 +54,7 @@ class ReframeViewModel(
     private val summaryScheduler: SessionSummaryScheduler? = null,
     private val safetyRepository: SafetyRepository? = null,
     private val now: () -> Long = System::currentTimeMillis,
-    private val newId: () -> String = { UUID.randomUUID().toString() },
+    @NewId private val newId: () -> String = { UUID.randomUUID().toString() },
     externalScope: CoroutineScope? = null,
 ) : ViewModel() {
     data class State(
