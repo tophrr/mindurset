@@ -27,7 +27,14 @@ import {
   type AiBinding,
   type ModelClient,
 } from "./model";
-import { PROMPT_VERSION, readContext, readMode, type Mode } from "./prompts";
+import {
+  boundHistory,
+  PROMPT_VERSION,
+  readContext,
+  readMode,
+  type ChatMessage,
+  type Mode,
+} from "./prompts";
 import { excerptsForIds, retrieveSemantic, type Excerpt } from "./retrieval";
 import { ackMessage, splitSentences, type StreamEvent } from "./stream";
 
@@ -119,6 +126,35 @@ function readUserText(kind: GenerationKind, body: unknown): string {
     return readStringField(body, "message") || readStringField(body, "thought");
   }
   return readTranscript(body) || readStringField(body, "notes");
+}
+
+/**
+ * Reads the optional `history` field, which only a chat request may carry.
+ *
+ * The client sends the recent turns of the conversation it is holding, because
+ * the Worker is stateless and never stores them (decision 0010). Everything is
+ * parsed defensively: a wrong shape, an unknown role, a blank entry or a
+ * malformed body yields the turns that survived, or an empty list, so a broken
+ * history behaves exactly like no history and the request still succeeds.
+ *
+ * Caps (mirrored by CompanionHistory on the client): at most 6 turns, each
+ * 1..400 characters after trimming, at most 1200 characters in total with the
+ * oldest turn dropped first. An over-long entry is dropped, not truncated.
+ */
+export function readHistory(kind: GenerationKind, body: unknown): ChatMessage[] {
+  if (kind !== "chat" || !isRecord(body)) return [];
+  const raw = body.history;
+  if (!Array.isArray(raw)) return [];
+
+  const entries: ChatMessage[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const { role, content } = item;
+    if (role !== "user" && role !== "assistant") continue;
+    if (typeof content !== "string") continue;
+    entries.push({ role, content });
+  }
+  return boundHistory(entries);
 }
 
 function fallback(kind: GenerationKind, risk: RiskAssessment): GenerationResponse {
@@ -361,10 +397,15 @@ async function executeGeneration(
 ): Promise<GenerationResponse> {
   const mode = readMode(body);
   const context = kind === "summarise" ? undefined : readContext(body);
+  // Chat carries the recent turns of the conversation; the other two are one-shot.
+  const history = readHistory(kind, body);
   let floor: RiskAssessment = { level: "L0", confidence: 0.5 };
 
   try {
     const userText = readUserText(kind, body);
+    // Only the text the person just typed is scored. History is background for
+    // continuity, never a risk signal: an earlier crisis line already produced
+    // its own answer and must not keep escalating later, unrelated turns.
     floor = assessInputRisk(userText);
 
     if (floor.level === "L3") {
@@ -393,7 +434,7 @@ async function executeGeneration(
       return fallback(kind, floor);
     }
 
-    const firstDraft = await client.generate({ kind, mode, userText, excerpts, context });
+    const firstDraft = await client.generate({ kind, mode, userText, excerpts, context, history });
     const first = evaluateDraft(firstDraft, excerpts, floor, client.version);
     if (first.kind === "crisis") return crisisResponse(detectLanguage(userText));
     if (first.kind === "ok") return first.response;
@@ -405,6 +446,7 @@ async function executeGeneration(
       userText,
       excerpts,
       context,
+      history,
       correction,
     });
     const second = evaluateDraft(retryDraft, excerpts, floor, client.version);

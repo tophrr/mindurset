@@ -6,6 +6,8 @@ import com.mindurset.app.data.remote.GenerationClient
 import com.mindurset.app.data.remote.GenerationResponse
 import com.mindurset.app.di.DeviceLanguage
 import com.mindurset.app.di.NewId
+import com.mindurset.app.domain.companion.CompanionHistory
+import com.mindurset.app.domain.companion.CompanionTurn
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.model.OfflineExercise
 import com.mindurset.app.domain.model.ReframeSession
@@ -299,7 +301,8 @@ constructor(
                 restoreJob?.join()
                 val userId = sessionStore.current()?.userId?.also { activeUserId = it }
                 val context = userId?.let { memoryContextProvider?.contextFor(it) }
-                val response = generationClient.reply(request.message, request.mode.workerMode, context)
+                val history = historyForCurrentSession()
+                val response = generationClient.reply(request.message, request.mode.workerMode, context, history)
                 // The Worker classifies too, and it may only raise the floor.
                 val combined = RiskScreening.screenWith(request.message, response.classifierLevel())
                 if (combined.halts) {
@@ -329,6 +332,20 @@ constructor(
                 failClosed(request, CompanionReplyState.Error)
             }
         }
+    }
+
+    /**
+     * The recent turns of this session, already stored on the device.
+     *
+     * The message being answered is not among them: it is persisted only after a grounded reply
+     * arrives, so the current turn is sent once, as `message`. A store failure degrades to "no
+     * history" rather than to an offline fallback, because losing the conversation thread is
+     * cheaper than losing the reply.
+     */
+    private suspend fun historyForCurrentSession(): List<CompanionTurn> {
+        val repo = sessionRepository ?: return emptyList()
+        val stored = runCatching { repo.messages(sessionId) }.getOrDefault(emptyList())
+        return CompanionHistory.from(stored)
     }
 
     private suspend fun restore() {

@@ -63,7 +63,85 @@ class CompanionViewModelTest {
     }
 
     @Test
-    fun ungroundedWorkerReplyUsesOfflineFallback() {
+    fun `unfurls the stored session turns into the chat history`() {
+        val sessions = FakeCompanionSessionRepository()
+        sessions.sessions += ReframeSession(
+            id = "companion-1",
+            userId = "u1",
+            checkInId = null,
+            currentStep = 2,
+            status = ReframeSession.STATUS_ACTIVE,
+            promptVersion = null,
+            modelVersion = null,
+            startedAt = 1L,
+            completedAt = null,
+            kind = ReframeSession.KIND_COMPANION,
+        )
+        sessions.messages += SessionMessage(
+            id = "m0",
+            sessionId = "companion-1",
+            role = "user",
+            content = "I am worried about my exam.",
+            sequence = 0,
+            createdAt = 1L,
+        )
+        sessions.messages += SessionMessage(
+            id = "m1",
+            sessionId = "companion-1",
+            role = "assistant",
+            content = "That sounds heavy. What part feels heaviest?",
+            sequence = 1,
+            createdAt = 2L,
+        )
+        val transport = QueuedTransport(fixture)
+        val (viewModel, _, scope) = viewModelWithPersistence(transport, sessions)
+
+        viewModel.send("The deadline on Friday.")
+
+        val body = JSONObject(requireNotNull(transport.lastBody))
+        val history = body.getJSONArray("history")
+        assertEquals(2, history.length())
+        assertEquals("user", history.getJSONObject(0).getString("role"))
+        assertEquals("I am worried about my exam.", history.getJSONObject(0).getString("content"))
+        assertEquals("assistant", history.getJSONObject(1).getString("role"))
+        // The turn being answered is sent once, as the message, not duplicated into the history.
+        assertEquals("The deadline on Friday.", body.getString("message"))
+        repeat(history.length()) { index ->
+            assertFalse(history.getJSONObject(index).getString("content") == "The deadline on Friday.")
+        }
+        scope.cancel()
+    }
+
+    @Test
+    fun `unfurls no history for a session with nothing stored`() {
+        val transport = QueuedTransport(fixture)
+        val (viewModel, scope) = viewModelWith(transport)
+
+        viewModel.send("A busy day")
+
+        assertFalse(JSONObject(requireNotNull(transport.lastBody)).has("history"))
+        scope.cancel()
+    }
+
+    @Test
+    fun `a malformed session read degrades to no history, not to the offline fallback`() {
+        val delegate = FakeCompanionSessionRepository()
+        val sessions = object : SessionRepository by delegate {
+            override suspend fun messages(sessionId: String): List<SessionMessage> =
+                throw IllegalStateException("store is closed")
+        }
+        val transport = QueuedTransport(fixture)
+        val (viewModel, _, scope) = viewModelWithPersistence(transport, sessions)
+
+        viewModel.send("A busy day")
+
+        assertTrue(viewModel.uiState.value.replyState is CompanionReplyState.Reply)
+        assertFalse(JSONObject(requireNotNull(transport.lastBody)).has("history"))
+        scope.cancel()
+    }
+
+    @Test
+    fun `ungroundedWorkerReplyUsesOfflineFallback`() {
         val ungrounded = JSONObject(fixture).put("source_ids", JSONArray()).toString()
         val (viewModel, scope) = viewModelWith(QueuedTransport(ungrounded))
 
@@ -625,7 +703,7 @@ class CompanionViewModelTest {
 
     private fun viewModelWithPersistence(
         transport: GenerationTransport,
-        sessionRepository: FakeCompanionSessionRepository,
+        sessionRepository: SessionRepository,
     ): Triple<CompanionViewModel, RecordingSafetyRepository, CoroutineScope> {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val safety = RecordingSafetyRepository()

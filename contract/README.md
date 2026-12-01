@@ -19,3 +19,16 @@ Rules:
    quarter of an hour.
 4. Changing any field, type or enum here means a new `v2` file, a new fixture, and a pull request
    with two readers. Do not edit `v1` in place: devices in the field still parse it.
+
+## Request fields (not part of the response schema)
+
+The schema above governs what comes back. Requests are read defensively by the Worker and may carry
+fields the response never mentions:
+
+- `message` (chat), `thought` (reframe), `transcript`/`notes` (summarise) — the text to work on.
+- `mode` — chat only, one of `listen`, `solve`, `distract`.
+- `context` — the memory block, bounded to 1400 characters.
+- `history` — chat only, from decision 0010: at most 6 earlier turns of
+  `{ "role": "user" | "assistant", "content": string }`, 1..400 characters each and 1200 in total,
+  newest kept. Reframe and summarise ignore it. The response contract stays version 1, and
+  `prompt_version` moves to `v1.5.0` because the prompt gained a history block.
