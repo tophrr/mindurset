@@ -1,13 +1,16 @@
 {
-  "version": "1.0.0",
-  "updated": "2026-11-11",
+  "version": "2.0.0",
+  "updated": "2026-12-01",
   "topics": [
     "action",
     "all-or-nothing",
+    "dwm",
+    "pmplus",
     "rumination",
     "safety-plan",
     "self-compassion",
     "sleep",
-    "stress"
+    "stress",
+    "thought-record"
   ]
 }

@@ -8,11 +8,14 @@
 
 import action from "./action.md";
 import allOrNothing from "./all-or-nothing.md";
+import dwm from "./dwm.md";
+import pmplus from "./pmplus.md";
 import rumination from "./rumination.md";
 import safetyPlan from "./safety-plan.md";
 import selfCompassion from "./self-compassion.md";
 import sleep from "./sleep.md";
 import stress from "./stress.md";
+import thoughtRecord from "./thought-record.md";
 import version from "./version.json";
 
 export interface Excerpt {
@@ -33,11 +36,14 @@ export const CORPUS_VERSION: string = version.version;
 const FILES: CorpusFile[] = [
   { slug: "action", markdown: action },
   { slug: "all-or-nothing", markdown: allOrNothing },
+  { slug: "dwm", markdown: dwm },
+  { slug: "pmplus", markdown: pmplus },
   { slug: "rumination", markdown: rumination },
   { slug: "safety-plan", markdown: safetyPlan },
   { slug: "self-compassion", markdown: selfCompassion },
   { slug: "sleep", markdown: sleep },
   { slug: "stress", markdown: stress },
+  { slug: "thought-record", markdown: thoughtRecord },
 ];
 
 function slugify(value: string): string {
