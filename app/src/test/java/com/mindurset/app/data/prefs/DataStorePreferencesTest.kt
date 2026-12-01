@@ -3,6 +3,8 @@ package com.mindurset.app.data.prefs
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.mindurset.app.domain.recommend.RecommendationChecks
+import com.mindurset.app.domain.recommend.RecommendationIds
 import com.mindurset.app.domain.usecase.IsQuietHour
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -129,6 +131,35 @@ class DataStorePreferencesTest {
             assertEquals(21, prefs.quietStartHour.first())
             assertEquals(6, prefs.quietEndHour.first())
             assertEquals(20_786L, prefs.lastReminderEpochDay.first())
+        } finally {
+            closeStore(scope)
+        }
+    }
+
+    @Test
+    fun `recommendation ticks persist for the day and reset on the next day`() = runTest {
+        val file = tempFolder.newFile("recommend_checks.preferences_pb")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val ds = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
+            val prefs = DataStorePreferences(ds)
+
+            assertEquals(RecommendationChecks.EMPTY, prefs.recommendationChecks().first())
+
+            prefs.toggleRecommendationCheck(20_000L, RecommendationIds.READ_ONE_CHAPTER)
+            prefs.toggleRecommendationCheck(20_000L, RecommendationIds.COOK_A_RECIPE)
+            assertEquals(
+                setOf(RecommendationIds.READ_ONE_CHAPTER, RecommendationIds.COOK_A_RECIPE),
+                prefs.recommendationChecks().first().checkedOn(20_000L),
+            )
+
+            // A new day reads as unchecked even though the store still holds yesterday's row.
+            assertEquals(emptySet<String>(), prefs.recommendationChecks().first().checkedOn(20_001L))
+
+            prefs.toggleRecommendationCheck(20_001L, RecommendationIds.MEDITATE_AND_GRATITUDE)
+            val today = prefs.recommendationChecks().first()
+            assertEquals(20_001L, today.epochDay)
+            assertEquals(setOf(RecommendationIds.MEDITATE_AND_GRATITUDE), today.checkedOn(20_001L))
         } finally {
             closeStore(scope)
         }

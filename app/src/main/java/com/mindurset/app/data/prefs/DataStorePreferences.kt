@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.mindurset.app.domain.model.MemoryPolicy
 import com.mindurset.app.domain.model.SessionInfo
+import com.mindurset.app.domain.recommend.RecommendationChecks
 import com.mindurset.app.domain.repository.PreferencesStore
 import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.usecase.IsQuietHour
@@ -48,6 +49,8 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
         val onboardingCompleted = booleanPreferencesKey("onboarding_completed")
         val offlineFallbackNoticeShown = booleanPreferencesKey("offline_fallback_notice_shown")
         val explicitSignOut = booleanPreferencesKey("explicit_sign_out")
+        val recommendChecksDay = longPreferencesKey("recommend_checks_day")
+        val recommendChecksIds = stringPreferencesKey("recommend_checks_ids")
 
         fun memoryNote(userId: String) = stringPreferencesKey("memory_note_$userId")
     }
@@ -128,6 +131,36 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
 
     override fun memoryNote(userId: String): Flow<String> = store.data.map { it[Keys.memoryNote(userId)].orEmpty() }
 
+    override fun recommendationChecks(): Flow<RecommendationChecks> = store.data.map { prefs ->
+        RecommendationChecks(
+            epochDay = prefs[Keys.recommendChecksDay],
+            checkedIds = prefs[Keys.recommendChecksIds].toRecommendationIds(),
+        )
+    }
+
+    /**
+     * Read-modify-write inside one [DataStore.edit] so two quick taps cannot lose each other's
+     * tick. The day check that discards yesterday's ticks lives in [RecommendationChecks.toggled].
+     */
+    override suspend fun toggleRecommendationCheck(epochDay: Long, id: String) {
+        store.edit { prefs ->
+            val current =
+                RecommendationChecks(
+                    epochDay = prefs[Keys.recommendChecksDay],
+                    checkedIds = prefs[Keys.recommendChecksIds].toRecommendationIds(),
+                )
+            val next = current.toggled(epochDay, id)
+            val day = next.epochDay
+            if (day == null || next.checkedIds.isEmpty()) {
+                prefs.remove(Keys.recommendChecksDay)
+                prefs.remove(Keys.recommendChecksIds)
+            } else {
+                prefs[Keys.recommendChecksDay] = day
+                prefs[Keys.recommendChecksIds] = next.checkedIds.sorted().joinToString(SEPARATOR)
+            }
+        }
+    }
+
     override suspend fun setReminderEnabled(enabled: Boolean) {
         store.edit { it[Keys.reminderEnabled] = enabled }
     }
@@ -188,3 +221,13 @@ class DataStorePreferences internal constructor(private val store: DataStore<Pre
         store.edit { it.clear() }
     }
 }
+
+/** Comma is safe here: recommendation ids are lowercase words without punctuation. */
+private const val SEPARATOR = ","
+
+private fun String?.toRecommendationIds(): Set<String> = this
+    ?.split(SEPARATOR)
+    ?.map { it.trim() }
+    ?.filter { it.isNotEmpty() }
+    ?.toSet()
+    .orEmpty()

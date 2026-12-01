@@ -20,6 +20,7 @@ import com.mindurset.app.domain.model.SessionSummary
 import com.mindurset.app.domain.model.TrustedContact
 import com.mindurset.app.domain.model.UserAccount
 import com.mindurset.app.domain.model.UserProfile
+import com.mindurset.app.domain.recommend.RecommendationChecks
 import com.mindurset.app.domain.usecase.ExportSnapshot
 import com.mindurset.app.domain.usecase.IsQuietHour
 import kotlinx.coroutines.flow.Flow
@@ -134,6 +135,11 @@ interface PreferencesStore {
     val explicitSignOut: Flow<Boolean> get() = flowOf(false)
 
     fun memoryNote(userId: String): Flow<String>
+
+    /** Today's ticks on the dashboard checklist, keyed by the local day they were made on. */
+    fun recommendationChecks(): Flow<RecommendationChecks> = flowOf(RecommendationChecks.EMPTY)
+
+    suspend fun toggleRecommendationCheck(epochDay: Long, id: String) = Unit
 
     suspend fun setReminderEnabled(enabled: Boolean)
 
