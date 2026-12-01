@@ -55,7 +55,7 @@ export default {
 
     if (pathname === "/v1/health") {
       return method === "GET"
-        ? json(health())
+        ? json(health(env))
         : json({ error: "method_not_allowed" }, 405);
     }
 

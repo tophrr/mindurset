@@ -234,7 +234,7 @@ describe("rate limiting", () => {
   it("leaves the health check unlimited", async () => {
     const res = await worker.fetch(new Request("http://worker.test/v1/health"), deny);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true });
+    expect(await res.json()).toEqual({ ok: true, build: "dev" });
   });
 });
 
