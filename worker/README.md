@@ -19,6 +19,34 @@ npm run dev       # wrangler dev on http://localhost:8787
 same request paths and the same response shape as before, so the client does not need a code change
 to start receiving generated answers.
 
+## The client token
+
+A secret `CLIENT_TOKEN` gates the generation routes behind a request header:
+
+```bash
+cd worker
+npx wrangler secret put CLIENT_TOKEN   # paste the value when prompted, then redeploy
+```
+
+- Header name: **`x-mindurset-client`**, exact value equal to the secret.
+- When the secret is **set**, `/v1/chat`, `/v1/reframe`, `/v1/reframe/stream` and `/v1/summarise`
+  answer `401 {"error":"unauthorized"}` to a missing or wrong header, before the rate limiter runs
+  and before the body is read. `/v1/health` and the `/v1/mirror/*` routes are unaffected.
+- When the secret is **unset or blank**, the routes stay open and behave exactly as before, so an
+  existing deployment keeps working until the secret is set.
+
+The Android build sends the value as `BuildConfig.CLIENT_TOKEN`, from
+`-Pmindurset.clientToken=<value>` or `MINDURSET_CLIENT_TOKEN`, and omits the header when it is blank.
+This is a speed bump, not authentication: the token is readable in any APK that carries it. See
+`docs/decisions/0011-client-token-is-a-speed-bump.md` for what it does and does not stop, and for the
+rollout order (ship the carrying app first, or set the secret and ship in the same window).
+
+For a gated `wrangler dev`, pass the same value to the local Worker:
+
+```bash
+npx wrangler dev --var CLIENT_TOKEN:<value>
+```
+
 ## The model binding
 
 The Worker uses the Workers AI **platform binding named `AI`**, declared in `wrangler.toml`:

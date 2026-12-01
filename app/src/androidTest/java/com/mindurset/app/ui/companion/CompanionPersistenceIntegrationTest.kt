@@ -140,7 +140,7 @@ class CompanionPersistenceIntegrationTest {
     }
 
     private class GroundedChatTransport(private val sourceIds: List<String>) : GenerationTransport {
-        override suspend fun post(path: String, body: String): String = JSONObject()
+        override suspend fun post(path: String, body: String, headers: Map<String, String>): String = JSONObject()
             .put("message", "Take one breath and pick the smallest next step.")
             .put("distortion", "all-or-nothing thinking")
             .put(

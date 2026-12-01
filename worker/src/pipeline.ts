@@ -63,6 +63,12 @@ export interface Env {
   AIG_TOKEN?: string;
   /** "local" enables the deterministic dev adapter; never set this in production. */
   DEV_MODEL?: string;
+  /**
+   * Secret the generation routes require in `x-mindurset-client`, set with
+   * `wrangler secret put CLIENT_TOKEN`. Read by the router only; when it is
+   * unset or blank the routes stay open.
+   */
+  CLIENT_TOKEN?: string;
   /** Platform rate limiting binding declared as [[ratelimits]] in wrangler.toml. */
   RATE_LIMITER?: RateLimiter;
   /** Commit the deployed build came from; the deploy workflow injects it. */
