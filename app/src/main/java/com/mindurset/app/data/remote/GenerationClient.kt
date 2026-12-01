@@ -1,5 +1,6 @@
 package com.mindurset.app.data.remote
 
+import com.mindurset.app.domain.companion.CompanionTurn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -21,7 +22,20 @@ class GenerationClient(
     private val baseUrl: String,
     private val transport: GenerationTransport = HttpGenerationTransport(baseUrl),
 ) {
-    suspend fun reply(message: String, mode: String, context: String? = null): GenerationResponse {
+    /**
+     * One chat turn.
+     *
+     * [history] carries the recent turns of the conversation the person is already having, because
+     * the Worker keeps no state and may not store user text (NFR-08). It is bounded by
+     * [com.mindurset.app.domain.companion.CompanionHistory] before it gets here and is omitted
+     * entirely when there is nothing usable, so a first message sends exactly what it sent before.
+     */
+    suspend fun reply(
+        message: String,
+        mode: String,
+        context: String? = null,
+        history: List<CompanionTurn> = emptyList(),
+    ): GenerationResponse {
         require(message.isNotBlank()) { "message must not be blank" }
         require(mode in MODES) { "mode is outside the chat contract" }
         val request = JSONObject()
@@ -29,6 +43,16 @@ class GenerationClient(
             .put("mode", mode)
             .apply {
                 if (!context.isNullOrBlank()) put("context", context.trim())
+                if (history.isNotEmpty()) {
+                    put(
+                        "history",
+                        JSONArray().apply {
+                            history.forEach { turn ->
+                                put(JSONObject().put("role", turn.role).put("content", turn.content))
+                            }
+                        },
+                    )
+                }
             }
             .toString()
         return grounded("/v1/chat", request)

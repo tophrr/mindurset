@@ -231,7 +231,12 @@ async function requestGeminiDraft(
     .join("\n\n");
   const contents = messages
     .filter((message) => message.role !== "system")
-    .map((message) => ({ role: "user", parts: [{ text: message.content }] }));
+    .map((message) => ({
+      // Gemini names the assistant role `model`; sending an earlier reply as a
+      // `user` part would tell the model the person said it.
+      role: message.role === "assistant" ? "model" : "user",
+      parts: [{ text: message.content }],
+    }));
 
   const response = await fetch(`${root}/models/${model}:generateContent`, {
     method: "POST",
