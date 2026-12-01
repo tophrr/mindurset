@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   GOOGLE_AI_STUDIO_OPENAI_URL,
+  aiGatewayGeminiClient,
+  extractGeminiText,
   openAiCompatibleClient,
   workersAiClient,
   type AiBinding,
@@ -156,5 +158,66 @@ describe("workersAiClient", () => {
 
     expect(seen[0]?.[2]).toBeUndefined();
     expect(seen[1]?.[2]).toEqual({ gateway: { id: "mindurset" } });
+  });
+});
+
+const AIG_BASE = "https://gateway.ai.cloudflare.com/v1/acct/mindurset/google-ai-studio";
+
+function geminiResponse(text: string): Response {
+  return jsonResponse({ candidates: [{ content: { parts: [{ text }] }, finishReason: "STOP" }] });
+}
+
+describe("aiGatewayGeminiClient", () => {
+  it("calls the provider-native generateContent endpoint with the gateway token", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return geminiResponse(JSON.stringify(draft));
+    });
+
+    const client = aiGatewayGeminiClient(AIG_BASE, "aig-token", ["gemini-3.5-flash-lite"]);
+    await expect(client.generate(input)).resolves.toEqual(draft);
+
+    const { url, init } = calls[0]!;
+    expect(url).toBe(`${AIG_BASE}/v1beta/models/gemini-3.5-flash-lite:generateContent`);
+    expect(new Headers(init.headers).get("cf-aig-authorization")).toBe("Bearer aig-token");
+    const body = JSON.parse(String(init.body)) as {
+      contents: { role: string; parts: { text: string }[] }[];
+      systemInstruction: { parts: { text: string }[] };
+      generationConfig: { temperature: number; maxOutputTokens: number };
+    };
+    expect(body.contents).toHaveLength(1);
+    expect(body.contents[0]?.role).toBe("user");
+    expect(body.systemInstruction.parts[0]?.text.length).toBeGreaterThan(0);
+    expect(body.generationConfig).toEqual({ temperature: 0.3, maxOutputTokens: 900 });
+    expect(client.version).toBe("gemini-3.5-flash-lite");
+  });
+
+  it("falls through to the next model when the gateway reports the provider is unavailable", async () => {
+    const models: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      const model = url.match(/models\/([^:]+):/)?.[1] ?? "";
+      models.push(model);
+      return model === "busy" ? jsonResponse({ error: "unavailable" }, 503) : geminiResponse(JSON.stringify(draft));
+    });
+
+    const client = aiGatewayGeminiClient(AIG_BASE, "t", ["busy", "calm"]);
+    await expect(client.generate(input)).resolves.toEqual(draft);
+    expect(models).toEqual(["busy", "busy", "calm"]);
+    expect(client.version).toBe("calm");
+  });
+
+  it("treats a blocked prompt as no draft", async () => {
+    vi.stubGlobal("fetch", async () => jsonResponse({ promptFeedback: { blockReason: "SAFETY" } }));
+    await expect(aiGatewayGeminiClient(AIG_BASE, "t", ["m"]).generate(input)).resolves.toBeNull();
+  });
+
+  it("reads text from candidates[].content.parts[]", () => {
+    expect(
+      extractGeminiText({ candidates: [{ content: { parts: [{ text: "{\"a\":" }, { text: "1}" }] } }] }),
+    ).toBe('{"a":1}');
+    expect(extractGeminiText({ candidates: [{ content: { parts: [] } }] })).toBeNull();
+    expect(extractGeminiText({ promptFeedback: { blockReason: "OTHER" } })).toBeNull();
+    expect(extractGeminiText(null)).toBeNull();
   });
 });

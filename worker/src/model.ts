@@ -164,6 +164,95 @@ async function requestDraft(
   return draft ? { kind: "draft", draft } : { kind: "failed" };
 }
 
+export const AI_GATEWAY_GEMINI_VERSION = "v1beta";
+
+/**
+ * Google AI Studio through the AI Gateway provider-native endpoint, which is the
+ * only gateway path that consults a BYOK key stored under provider
+ * `google-ai-studio`: `google/*` on the binding resolves to Vertex AI instead.
+ * The gateway must be authenticated, so `AIG_TOKEN` travels as
+ * `cf-aig-authorization`; the provider key never enters this Worker.
+ */
+export function aiGatewayGeminiClient(
+  baseUrl: string,
+  token: string,
+  models: string[],
+): ModelClient {
+  const root = `${baseUrl.replace(/\/+$/, "")}/${AI_GATEWAY_GEMINI_VERSION}`;
+  let served = models[0] ?? "";
+  return {
+    get version(): string {
+      return served;
+    },
+    async generate(input) {
+      for (const model of models) {
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const result = await requestGeminiDraft(root, token, model, input);
+          if (result.kind === "draft") {
+            served = model;
+            return result.draft;
+          }
+          if (result.kind === "transient") continue;
+          break;
+        }
+      }
+      return null;
+    },
+  };
+}
+
+/** Gemini answers with candidates[].content.parts[].text, not choices[]. */
+export function extractGeminiText(output: unknown): string | null {
+  if (!isRecord(output)) return null;
+  const feedback = output.promptFeedback;
+  if (isRecord(feedback) && typeof feedback.blockReason === "string") return null;
+  if (!Array.isArray(output.candidates)) return null;
+  const candidate = output.candidates[0];
+  if (!isRecord(candidate) || !isRecord(candidate.content)) return null;
+  const parts = candidate.content.parts;
+  if (!Array.isArray(parts)) return null;
+  const text = parts
+    .map((part) => (isRecord(part) && typeof part.text === "string" ? part.text : ""))
+    .join("")
+    .trim();
+  return text.length > 0 ? text : null;
+}
+
+async function requestGeminiDraft(
+  root: string,
+  token: string,
+  model: string,
+  input: PromptInput,
+): Promise<Attempt> {
+  const messages = buildMessages(input);
+  const system = messages
+    .filter((message) => message.role === "system")
+    .map((message) => message.content)
+    .join("\n\n");
+  const contents = messages
+    .filter((message) => message.role !== "system")
+    .map((message) => ({ role: "user", parts: [{ text: message.content }] }));
+
+  const response = await fetch(`${root}/models/${model}:generateContent`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "cf-aig-authorization": `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      contents,
+      ...(system.length > 0 ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+      generationConfig: { temperature: 0.3, maxOutputTokens: 900 },
+    }),
+  });
+  if (response.status === 429 || response.status >= 500) return { kind: "transient" };
+  if (!response.ok) return { kind: "failed" };
+  const payload: unknown = await response.json().catch(() => null);
+  const text = extractGeminiText(payload);
+  const draft = text ? parseJsonObject(text) : null;
+  return draft ? { kind: "draft", draft } : { kind: "failed" };
+}
+
 function buildLocalDraft(input: PromptInput): Record<string, unknown> | null {
   const primary = input.excerpts[0]?.sourceId;
   if (!primary) return null;

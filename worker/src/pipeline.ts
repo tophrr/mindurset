@@ -20,6 +20,7 @@ import {
   type RiskAssessment,
 } from "./guardrails";
 import {
+  aiGatewayGeminiClient,
   localModelClient,
   openAiCompatibleClient,
   workersAiClient,
@@ -49,6 +50,10 @@ export interface Env {
   MODEL_BASE_URL?: string;
   /** Secret key for MODEL_BASE_URL. Stored with `wrangler secret put`, never in wrangler.toml. */
   MODEL_API_KEY?: string;
+  /** AI Gateway provider-native base URL, e.g. .../v1/<account>/<gateway>/google-ai-studio. */
+  AIG_BASE_URL?: string;
+  /** Secret for the authenticated gateway (`cf-aig-authorization`). Never in wrangler.toml. */
+  AIG_TOKEN?: string;
   /** "local" enables the deterministic dev adapter; never set this in production. */
   DEV_MODEL?: string;
   /** Platform rate limiting binding declared as [[ratelimits]] in wrangler.toml. */
@@ -333,6 +338,11 @@ function selectModelClient(env: Env): ModelClient | null {
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0);
   const model = models[0] ?? MODEL_ID;
+  const gatewayBase = env.AIG_BASE_URL?.trim();
+  if (gatewayBase) {
+    const token = env.AIG_TOKEN?.trim();
+    return token ? aiGatewayGeminiClient(gatewayBase, token, models) : null;
+  }
   const baseUrl = env.MODEL_BASE_URL?.trim();
   if (baseUrl) {
     const apiKey = env.MODEL_API_KEY?.trim();
