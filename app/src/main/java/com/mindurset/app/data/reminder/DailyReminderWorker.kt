@@ -3,10 +3,10 @@ package com.mindurset.app.data.reminder
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.mindurset.app.MindUrSetApp
-import com.mindurset.app.data.prefs.DataStorePreferences
+import com.mindurset.app.di.ReminderWorkerEntryPoint
 import com.mindurset.app.domain.usecase.EvaluateReminderDelivery
 import com.mindurset.app.domain.usecase.ReminderDeliveryDecision
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import java.time.ZoneId
 
@@ -17,8 +17,11 @@ import java.time.ZoneId
  */
 class DailyReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        val prefs = (applicationContext as? MindUrSetApp)?.container?.preferencesStore
-            ?: DataStorePreferences(applicationContext)
+        val prefs =
+            EntryPointAccessors.fromApplication(
+                applicationContext,
+                ReminderWorkerEntryPoint::class.java,
+            ).preferencesStore()
 
         val decision =
             EvaluateReminderDelivery.evaluate(

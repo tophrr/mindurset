@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mindurset.app.data.remote.GenerationClient
 import com.mindurset.app.data.remote.GenerationResponse
+import com.mindurset.app.di.DeviceLanguage
+import com.mindurset.app.di.NewId
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.model.OfflineExercise
 import com.mindurset.app.domain.model.ReframeSession
@@ -22,6 +24,7 @@ import com.mindurset.app.domain.usecase.SelectOfflineExercise
 import com.mindurset.app.safety.AsqFlow
 import com.mindurset.app.safety.RiskScreening
 import com.mindurset.app.safety.Screening
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -34,6 +37,7 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 import java.util.Locale
 import java.util.UUID
+import javax.inject.Inject
 
 /** The same retention the check-in and journal paths apply to a safety event. */
 private const val SAFETY_EVENT_RETENTION_MILLIS = 30L * 24 * 60 * 60 * 1000
@@ -50,7 +54,10 @@ private const val TRIGGER_CLASSIFIER_UNAVAILABLE = "companion_classifier_unavail
 /** A positive ASQ screen following an ambiguous L2 signal. */
 private const val TRIGGER_ASQ_POSITIVE = "asq_positive"
 
-class CompanionViewModel(
+@HiltViewModel
+class CompanionViewModel
+@Inject
+constructor(
     private val generationClient: GenerationClient,
     private val safetyRepository: SafetyRepository,
     private val sessionStore: SessionStore,
@@ -58,11 +65,11 @@ class CompanionViewModel(
     private val checkInRepository: CheckInRepository? = null,
     private val preferencesStore: PreferencesStore? = null,
     private val exerciseLibrary: OfflineExerciseLibrary? = null,
-    private val deviceLanguage: () -> String = { Locale.getDefault().language },
+    @DeviceLanguage private val deviceLanguage: () -> String = { Locale.getDefault().language },
     private val memoryContextProvider: MemoryContextProvider? = null,
     private val summaryScheduler: SessionSummaryScheduler? = null,
     private val now: () -> Long = System::currentTimeMillis,
-    private val newId: () -> String = { UUID.randomUUID().toString() },
+    @NewId private val newId: () -> String = { UUID.randomUUID().toString() },
     externalScope: CoroutineScope? = null,
 ) : ViewModel() {
     private val scope = externalScope ?: viewModelScope

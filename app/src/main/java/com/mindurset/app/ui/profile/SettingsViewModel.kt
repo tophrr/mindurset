@@ -6,6 +6,7 @@ import com.mindurset.app.data.prefs.AppLocale
 import com.mindurset.app.domain.repository.PreferencesStore
 import com.mindurset.app.domain.repository.ReminderScheduler
 import com.mindurset.app.domain.usecase.IsQuietHour
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 enum class NotificationPermissionStatus {
     GRANTED,
@@ -65,7 +67,10 @@ object NoOpReminderScheduler : ReminderScheduler {
  * [PreferencesStore] and scheduled via [ReminderScheduler]; there are no
  * local-only switches here.
  */
-class SettingsViewModel(
+@HiltViewModel
+class SettingsViewModel
+@Inject
+constructor(
     private val preferencesStore: PreferencesStore,
     private val reminderScheduler: ReminderScheduler = NoOpReminderScheduler,
     externalScope: CoroutineScope? = null,

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mindurset.app.domain.repository.LocalDataWiper
 import com.mindurset.app.domain.usecase.ExportLocalData
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import javax.inject.Inject
 
 enum class ExportStatus { Saved, Failed }
 
@@ -26,7 +28,10 @@ data class DataConsentUiState(
  * Coordinates JSON data export and confirmed consent withdrawal / full local wipe
  * on the Data & consent screen.
  */
-class DataConsentViewModel(
+@HiltViewModel
+class DataConsentViewModel
+@Inject
+constructor(
     private val exporter: ExportLocalData,
     private val dataWiper: LocalDataWiper,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,

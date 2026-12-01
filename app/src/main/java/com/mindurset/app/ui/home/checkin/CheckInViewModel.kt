@@ -1,14 +1,16 @@
 package com.mindurset.app.ui.home.checkin
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mindurset.app.data.local.CheckInDraft
-import com.mindurset.app.data.local.CheckInDraftStore
+import com.mindurset.app.di.NewId
 import com.mindurset.app.domain.model.CheckIn
+import com.mindurset.app.domain.model.CheckInDraft
 import com.mindurset.app.domain.model.ConsentPolicy
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.domain.model.SafetyEvent
+import com.mindurset.app.domain.repository.CheckInDraftRepository
 import com.mindurset.app.domain.repository.CheckInRepository
 import com.mindurset.app.domain.repository.ConsentRepository
 import com.mindurset.app.domain.repository.SafetyRepository
@@ -17,30 +19,40 @@ import com.mindurset.app.domain.usecase.EvaluateTriage
 import com.mindurset.app.safety.AsqFlow
 import com.mindurset.app.safety.RiskScreening
 import com.mindurset.app.ui.common.DraftDebouncer
+import com.mindurset.app.ui.navigation.Routes
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
+import javax.inject.Inject
 
 /**
  * Holds the in-progress check-in. Because the selection, intensity and note live in
  * the ViewModel (not `remember`), they survive configuration changes such as
  * rotation. Saving writes one [CheckIn] to Room through the repository.
  */
-class CheckInViewModel(
+@HiltViewModel
+class CheckInViewModel
+@Inject
+constructor(
     private val checkInRepository: CheckInRepository,
     private val sessionStore: SessionStore,
     private val safetyRepository: SafetyRepository,
     private val consentRepository: ConsentRepository,
-    private val draftStore: CheckInDraftStore,
-    /** Emotion already picked on the home card, so the form opens pre-filled. */
-    initialEmotion: Emotion? = null,
+    private val draftStore: CheckInDraftRepository,
+    savedStateHandle: SavedStateHandle,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val newId: () -> String = { UUID.randomUUID().toString() },
+    @NewId private val newId: () -> String = { UUID.randomUUID().toString() },
     externalScope: CoroutineScope? = null,
 ) : ViewModel() {
+    /** Emotion already picked on the home card, so the form opens pre-filled. */
+    private val initialEmotion: Emotion? =
+        savedStateHandle.get<String>(Routes.ARG_EMOTION)?.let { name ->
+            Emotion.entries.firstOrNull { it.name == name }
+        }
     private val scope: CoroutineScope = externalScope ?: viewModelScope
     private val _emotion = MutableStateFlow(initialEmotion)
     val emotion: StateFlow<Emotion?> = _emotion.asStateFlow()

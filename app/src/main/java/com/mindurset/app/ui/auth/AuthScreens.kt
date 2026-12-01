@@ -23,9 +23,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mindurset.app.R
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.auth.ValidateCredentials
 import kotlinx.coroutines.launch
 
@@ -37,20 +37,15 @@ fun LoginScreen(
     initialErrorKey: String? = null,
     initialErrorDetail: String? = null,
 ) {
-    val container = LocalAppContainer.current
-    val loginViewModel: LoginViewModel = viewModel {
-        LoginViewModel(
-            authRepository = container.authRepository,
-            sessionStore = container.sessionStore,
-            preferencesStore = container.preferencesStore,
-            initialErrorKey = initialErrorKey,
-            initialErrorDetail = initialErrorDetail,
-        )
-    }
-    val state = loginViewModel.uiState
+    val loginViewModel: LoginViewModel = hiltViewModel()
+    val state by loginViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(initialErrorKey, initialErrorDetail) {
+        loginViewModel.applyInitialError(initialErrorKey, initialErrorDetail)
+    }
 
     LaunchedEffect(loginViewModel) {
         loginViewModel.effects.collect { effect ->
@@ -231,15 +226,8 @@ private fun PasswordResetDialog(
 
 @Composable
 fun RegisterScreen(onRegistered: () -> Unit, onBack: () -> Unit) {
-    val container = LocalAppContainer.current
-    val registerViewModel: RegisterViewModel = viewModel {
-        RegisterViewModel(
-            authRepository = container.authRepository,
-            sessionStore = container.sessionStore,
-            preferencesStore = container.preferencesStore,
-        )
-    }
-    val state = registerViewModel.uiState
+    val registerViewModel: RegisterViewModel = hiltViewModel()
+    val state by registerViewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(registerViewModel) {
         registerViewModel.effects.collect { effect ->

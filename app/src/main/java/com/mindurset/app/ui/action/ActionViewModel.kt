@@ -2,9 +2,11 @@ package com.mindurset.app.ui.action
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindurset.app.di.Today
 import com.mindurset.app.domain.model.MicroAction
 import com.mindurset.app.domain.repository.MicroActionRepository
 import com.mindurset.app.domain.repository.SessionStore
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,16 +23,20 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import javax.inject.Inject
 
 /**
  * Reads micro actions from Room and groups them for the screen. The repository is the one the rest
  * of the app uses, so an action written here is the same row Home and the dashboard read back.
  */
+@HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
-class ActionViewModel(
+class ActionViewModel
+@Inject
+constructor(
     private val actions: MicroActionRepository,
     private val sessionStore: SessionStore,
-    private val today: () -> LocalDate = LocalDate::now,
+    @Today private val today: () -> LocalDate = LocalDate::now,
     private val zone: ZoneId = ZoneId.systemDefault(),
     private val now: () -> Long = System::currentTimeMillis,
     externalScope: CoroutineScope? = null,

@@ -39,10 +39,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.usecase.BuildCounsellorSummary
 import com.mindurset.app.domain.usecase.CounsellorSummaryCopy
 import com.mindurset.app.ui.common.AppCard
@@ -60,19 +59,8 @@ import com.mindurset.app.ui.theme.SurfaceWhite
  */
 @Composable
 fun CounsellorSummaryRoute(onBack: () -> Unit) {
-    val container = LocalAppContainer.current
     val context = LocalContext.current
-    val vm: CounsellorSummaryViewModel = viewModel {
-        CounsellorSummaryViewModel(
-            sessionStore = container.sessionStore,
-            checkInRepository = container.checkInRepository,
-            sessionRepository = container.sessionRepository,
-            journalRepository = container.journalRepository,
-            safetyRepository = container.safetyRepository,
-            sessionSummaryRepository = container.sessionSummaryRepository,
-            preferencesStore = container.preferencesStore,
-        )
-    }
+    val vm: CounsellorSummaryViewModel = hiltViewModel()
     val state by vm.uiState.collectAsStateWithLifecycle()
     val shareSubject = stringResource(R.string.counsellor_summary_share_subject)
     val shareChooser = stringResource(R.string.counsellor_summary_share_chooser)

@@ -12,6 +12,7 @@ import com.mindurset.app.domain.repository.SessionSummaryRepository
 import com.mindurset.app.domain.usecase.BuildCounsellorSummary
 import com.mindurset.app.domain.usecase.CounsellorSummary
 import com.mindurset.app.domain.usecase.CounsellorSummaryInput
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import java.time.Clock
 import java.time.Instant
+import javax.inject.Inject
 
 data class CounsellorSummaryUiState(
     val loading: Boolean = true,
@@ -37,8 +39,11 @@ data class CounsellorSummaryUiState(
  * ViewModel for UC-19 (counsellor summary): aggregates the last two weeks locally without
  * logging summary content (NFR-08) and enforces an un-ticked-by-default sharing consent gate.
  */
+@HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
-class CounsellorSummaryViewModel(
+class CounsellorSummaryViewModel
+@Inject
+constructor(
     sessionStore: SessionStore,
     checkInRepository: CheckInRepository,
     sessionRepository: SessionRepository,

@@ -7,6 +7,7 @@ import com.mindurset.app.domain.model.SessionSummary
 import com.mindurset.app.domain.repository.PreferencesStore
 import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.repository.SessionSummaryRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 data class MemoryManagerUiState(
     val loading: Boolean = true,
@@ -30,8 +32,11 @@ data class MemoryManagerUiState(
  * ViewModel for S-52 Memory manager: exposes Layer 2 session summaries (max 3),
  * Layer 3 user-written note, and the global `memory_enabled` toggle.
  */
+@HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
-class MemoryManagerViewModel(
+class MemoryManagerViewModel
+@Inject
+constructor(
     private val summaryRepository: SessionSummaryRepository,
     private val preferencesStore: PreferencesStore,
     private val sessionStore: SessionStore,

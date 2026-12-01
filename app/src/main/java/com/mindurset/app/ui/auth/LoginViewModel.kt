@@ -1,8 +1,5 @@
 package com.mindurset.app.ui.auth
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mindurset.app.domain.auth.AuthErrorCode
@@ -12,11 +9,16 @@ import com.mindurset.app.domain.auth.ValidateCredentials
 import com.mindurset.app.domain.repository.AuthRepository
 import com.mindurset.app.domain.repository.PreferencesStore
 import com.mindurset.app.domain.repository.SessionStore
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 data class LoginUiState(
     val email: String = "",
@@ -41,34 +43,42 @@ sealed interface LoginEffect {
     data object Skipped : LoginEffect
 }
 
-class LoginViewModel(
+@HiltViewModel
+class LoginViewModel
+@Inject
+constructor(
     private val authRepository: AuthRepository,
     private val sessionStore: SessionStore,
     private val preferencesStore: PreferencesStore? = null,
-    initialErrorKey: String? = null,
-    initialErrorDetail: String? = null,
 ) : ViewModel() {
-    var uiState by mutableStateOf(
-        LoginUiState(
-            formErrorKey = initialErrorKey,
-            formErrorDetail = initialErrorDetail,
-        ),
-    )
-        private set
+    private val _uiState = MutableStateFlow(LoginUiState())
+    val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
+
+    private var state: LoginUiState
+        get() = _uiState.value
+        set(value) {
+            _uiState.value = value
+        }
 
     private val effectChannel = Channel<LoginEffect>(Channel.BUFFERED)
     val effects: Flow<LoginEffect> = effectChannel.receiveAsFlow()
 
+    /** Applies the startup failure MainActivity resolved before the screen existed. */
+    fun applyInitialError(key: String?, detail: String?) {
+        if (key == null || _uiState.value.formErrorKey != null) return
+        _uiState.value = _uiState.value.copy(formErrorKey = key, formErrorDetail = detail)
+    }
+
     fun onEmailChange(value: String) {
-        uiState = uiState.copy(email = value, emailErrorKey = null, formErrorKey = null, formErrorDetail = null)
+        state = state.copy(email = value, emailErrorKey = null, formErrorKey = null, formErrorDetail = null)
     }
 
     fun onPasswordChange(value: String) {
-        uiState = uiState.copy(password = value, passwordErrorKey = null, formErrorKey = null, formErrorDetail = null)
+        state = state.copy(password = value, passwordErrorKey = null, formErrorKey = null, formErrorDetail = null)
     }
 
     fun onResetEmailChange(value: String) {
-        uiState = uiState.copy(
+        state = state.copy(
             resetEmail = value,
             resetEmailErrorKey = null,
             resetErrorKey = null,
@@ -78,8 +88,8 @@ class LoginViewModel(
     }
 
     fun prepareResetDialog() {
-        uiState = uiState.copy(
-            resetEmail = uiState.email.trim(),
+        state = state.copy(
+            resetEmail = state.email.trim(),
             resetEmailErrorKey = null,
             resetErrorKey = null,
             resetErrorDetail = null,
@@ -88,11 +98,11 @@ class LoginViewModel(
     }
 
     fun submit() {
-        if (uiState.isLoading) return
-        val validation = ValidateCredentials.forLogin(uiState.email, uiState.password)
+        if (state.isLoading) return
+        val validation = ValidateCredentials.forLogin(state.email, state.password)
         if (!validation.isValid) {
-            uiState =
-                uiState.copy(
+            state =
+                state.copy(
                     emailErrorKey = validation.errors[ValidateCredentials.Field.EMAIL],
                     passwordErrorKey = validation.errors[ValidateCredentials.Field.PASSWORD],
                     formErrorKey = null,
@@ -101,18 +111,18 @@ class LoginViewModel(
             return
         }
 
-        uiState = uiState.copy(isLoading = true, formErrorKey = null, formErrorDetail = null)
+        state = state.copy(isLoading = true, formErrorKey = null, formErrorDetail = null)
         viewModelScope.launch {
-            when (val result = authRepository.signInWithEmail(uiState.email.trim(), uiState.password)) {
+            when (val result = authRepository.signInWithEmail(state.email.trim(), state.password)) {
                 is AuthResult.Success -> {
                     sessionStore.signIn(FirebaseIdentityMapper.toSessionInfo(result.value))
                     preferencesStore?.setExplicitSignOut(false)
-                    uiState = uiState.copy(isLoading = false)
+                    state = state.copy(isLoading = false)
                     effectChannel.send(LoginEffect.SignedIn)
                 }
 
                 is AuthResult.Failure -> {
-                    uiState = uiState.copy(
+                    state = state.copy(
                         isLoading = false,
                         formErrorKey = AuthErrors.fromCode(result.code),
                         formErrorDetail = if (result.code ==
@@ -129,19 +139,19 @@ class LoginViewModel(
     }
 
     fun signInWithGoogle(idToken: String) {
-        if (uiState.isLoading) return
-        uiState = uiState.copy(isLoading = true, formErrorKey = null, formErrorDetail = null)
+        if (state.isLoading) return
+        state = state.copy(isLoading = true, formErrorKey = null, formErrorDetail = null)
         viewModelScope.launch {
             when (val result = authRepository.signInWithGoogle(idToken)) {
                 is AuthResult.Success -> {
                     sessionStore.signIn(FirebaseIdentityMapper.toSessionInfo(result.value))
                     preferencesStore?.setExplicitSignOut(false)
-                    uiState = uiState.copy(isLoading = false)
+                    state = state.copy(isLoading = false)
                     effectChannel.send(LoginEffect.SignedIn)
                 }
 
                 is AuthResult.Failure -> {
-                    uiState = uiState.copy(
+                    state = state.copy(
                         isLoading = false,
                         formErrorKey = AuthErrors.fromCode(result.code),
                         formErrorDetail = if (result.code ==
@@ -159,7 +169,7 @@ class LoginViewModel(
 
     fun reportGoogleError(code: AuthErrorCode, detailCode: String?) {
         if (code == AuthErrorCode.CANCELLED) return
-        uiState = uiState.copy(
+        state = state.copy(
             formErrorKey = AuthErrors.fromCode(code),
             formErrorDetail = if (code == AuthErrorCode.PROVIDER_DISABLED) detailCode else null,
         )
@@ -170,8 +180,8 @@ class LoginViewModel(
      * so the person always gets a stable `userId` without creating credentials upfront.
      */
     fun continueAsGuest() {
-        if (uiState.isLoading) return
-        uiState = uiState.copy(isLoading = true, formErrorKey = null, formErrorDetail = null)
+        if (state.isLoading) return
+        state = state.copy(isLoading = true, formErrorKey = null, formErrorDetail = null)
         viewModelScope.launch {
             when (val result = authRepository.signInAnonymously()) {
                 is AuthResult.Success -> {
@@ -183,12 +193,12 @@ class LoginViewModel(
                             preferencesStore.setOfflineFallbackNoticeShown(true)
                         }
                     }
-                    uiState = uiState.copy(isLoading = false)
+                    state = state.copy(isLoading = false)
                     effectChannel.send(LoginEffect.Skipped)
                 }
 
                 is AuthResult.Failure -> {
-                    uiState = uiState.copy(
+                    state = state.copy(
                         isLoading = false,
                         formErrorKey = AuthErrors.fromCode(result.code),
                         formErrorDetail = if (result.code ==
@@ -205,23 +215,23 @@ class LoginViewModel(
     }
 
     fun sendPasswordReset() {
-        if (uiState.resetSending) return
-        val emailValidation = ValidateCredentials.forLogin(uiState.resetEmail, "placeholder")
+        if (state.resetSending) return
+        val emailValidation = ValidateCredentials.forLogin(state.resetEmail, "placeholder")
         val emailError = emailValidation.errors[ValidateCredentials.Field.EMAIL]
         if (emailError != null) {
-            uiState = uiState.copy(resetEmailErrorKey = emailError, resetErrorKey = null)
+            state = state.copy(resetEmailErrorKey = emailError, resetErrorKey = null)
             return
         }
 
-        uiState = uiState.copy(resetSending = true, resetErrorKey = null, resetErrorDetail = null, resetSent = false)
+        state = state.copy(resetSending = true, resetErrorKey = null, resetErrorDetail = null, resetSent = false)
         viewModelScope.launch {
-            when (val result = authRepository.sendPasswordReset(uiState.resetEmail.trim())) {
+            when (val result = authRepository.sendPasswordReset(state.resetEmail.trim())) {
                 is AuthResult.Success -> {
-                    uiState = uiState.copy(resetSending = false, resetSent = true)
+                    state = state.copy(resetSending = false, resetSent = true)
                 }
 
                 is AuthResult.Failure -> {
-                    uiState = uiState.copy(
+                    state = state.copy(
                         resetSending = false,
                         resetErrorKey = AuthErrors.fromCode(result.code),
                         resetErrorDetail = if (result.code ==

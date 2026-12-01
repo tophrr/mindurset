@@ -55,11 +55,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
-import com.mindurset.app.data.repository.AssetOfflineExerciseLibrary
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.model.OfflineExercise
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.safety.CrisisResources
@@ -78,22 +76,7 @@ import com.mindurset.app.ui.theme.PaleBlue
 import com.mindurset.app.ui.theme.SurfaceWhite
 @Composable
 fun CompanionScreen(onOpenDrawer: () -> Unit, onCrisis: (RiskLevel, Boolean) -> Unit = { _, _ -> }) {
-    val container = LocalAppContainer.current
-    val appContext = LocalContext.current.applicationContext
-    val exerciseLibrary = remember(appContext) { AssetOfflineExerciseLibrary(appContext.assets) }
-    val vm: CompanionViewModel = viewModel {
-        CompanionViewModel(
-            generationClient = container.generationClient,
-            safetyRepository = container.safetyRepository,
-            sessionStore = container.sessionStore,
-            sessionRepository = container.sessionRepository,
-            checkInRepository = container.checkInRepository,
-            preferencesStore = container.preferencesStore,
-            exerciseLibrary = exerciseLibrary,
-            memoryContextProvider = container.memoryContextProvider,
-            summaryScheduler = container.summaryWorker,
-        )
-    }
+    val vm: CompanionViewModel = hiltViewModel()
     val state by vm.uiState.collectAsStateWithLifecycle()
     val crisis by vm.crisisLevel.collectAsStateWithLifecycle()
     val crisisThirdParty by vm.crisisThirdParty.collectAsStateWithLifecycle()

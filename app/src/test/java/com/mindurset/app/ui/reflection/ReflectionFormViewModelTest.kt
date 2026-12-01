@@ -1,8 +1,10 @@
 package com.mindurset.app.ui.reflection
 
+import androidx.lifecycle.SavedStateHandle
 import com.mindurset.app.data.local.JournalDraft
 import com.mindurset.app.data.local.JournalDraftStore
 import com.mindurset.app.data.local.isDraftExpired
+import com.mindurset.app.data.repository.JournalDraftRepositoryImpl
 import com.mindurset.app.domain.model.JournalEntry
 import com.mindurset.app.domain.model.RiskLevel
 import com.mindurset.app.domain.model.SafetyEvent
@@ -11,6 +13,7 @@ import com.mindurset.app.domain.repository.JournalRepository
 import com.mindurset.app.domain.repository.SafetyRepository
 import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.safety.AsqFlow
+import com.mindurset.app.ui.navigation.Routes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,10 +55,13 @@ class ReflectionFormViewModelTest {
             assertEquals("$text recorded no safety event", 1, safety.events.size)
             assertEquals("journal_entry", safety.events.single().trigger)
             if (level == RiskLevel.L3) {
-                assertEquals("$text should reach the crisis card", level, viewModel.crisisLevel)
+                assertEquals("$text should reach the crisis card", level, viewModel.uiState.value.crisisLevel)
             } else {
-                assertNull("$text must not show the crisis card before the ASQ step", viewModel.crisisLevel)
-                assertEquals("$text should open the ASQ step", AsqFlow.State(), viewModel.asq)
+                assertNull(
+                    "$text must not show the crisis card before the ASQ step",
+                    viewModel.uiState.value.crisisLevel,
+                )
+                assertEquals("$text should open the ASQ step", AsqFlow.State(), viewModel.uiState.value.asq)
             }
             assertEquals("$text left the screen", 0, onSavedCalls)
         }
@@ -76,7 +82,7 @@ class ReflectionFormViewModelTest {
         viewModel.answerAsq(true)
         repeat(3) { viewModel.answerAsq(false) }
         assertTrue("the entry was written while the screen was open", stored.isEmpty())
-        assertNull("the crisis card must wait for the acuity probe", viewModel.crisisLevel)
+        assertNull("the crisis card must wait for the acuity probe", viewModel.uiState.value.crisisLevel)
 
         viewModel.answerAsq(false)
 
@@ -86,8 +92,8 @@ class ReflectionFormViewModelTest {
         assertEquals("asq_positive", positive.trigger)
         assertEquals(RiskLevel.L3, positive.level)
         assertNull(positive.patternId)
-        assertEquals(RiskLevel.L3, viewModel.crisisLevel)
-        assertNull("the ASQ step should be closed", viewModel.asq)
+        assertEquals(RiskLevel.L3, viewModel.uiState.value.crisisLevel)
+        assertNull("the ASQ step should be closed", viewModel.uiState.value.asq)
         assertEquals(0, onSavedCalls)
     }
 
@@ -100,12 +106,12 @@ class ReflectionFormViewModelTest {
 
         assertTrue("the L2 entry was written before the screen", stored.isEmpty())
         assertEquals("journal_entry", safety.events.single().trigger)
-        assertTrue("the ASQ step should be open", viewModel.asq != null)
+        assertTrue("the ASQ step should be open", viewModel.uiState.value.asq != null)
 
         repeat(4) { viewModel.answerAsq(false) }
 
-        assertNull("a negative screen must not show the crisis card", viewModel.crisisLevel)
-        assertNull("the ASQ step should be closed", viewModel.asq)
+        assertNull("a negative screen must not show the crisis card", viewModel.uiState.value.crisisLevel)
+        assertNull("the ASQ step should be closed", viewModel.uiState.value.asq)
         assertEquals("there is no reason to live", stored.single().challenge)
         assertEquals(1, safety.events.size)
         assertEquals("journal_entry", safety.events.single().trigger)
@@ -120,7 +126,7 @@ class ReflectionFormViewModelTest {
 
         viewModel.save { onSavedCalls++ }
 
-        assertNull(viewModel.crisisLevel)
+        assertNull(viewModel.uiState.value.crisisLevel)
         assertTrue(safety.events.isEmpty())
         assertEquals("deadline minggu ini menumpuk", stored.single().challenge)
         assertEquals(1, onSavedCalls)
@@ -142,11 +148,13 @@ class ReflectionFormViewModelTest {
         clock: () -> Long = { 1_700_000_000_000 },
         externalScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
     ): ReflectionFormViewModel = ReflectionFormViewModel(
-        entryId = entryId,
+        savedStateHandle = SavedStateHandle(
+            entryId?.let { mapOf(Routes.ARG_ENTRY_ID to it) } ?: emptyMap(),
+        ),
         journalRepository = RecordingJournal(stored),
         sessionStore = FixedSessionStore(SessionInfo(userId = "u1", email = "guest@local")),
         safetyRepository = safety,
-        draftStore = draftStore,
+        draftStore = JournalDraftRepositoryImpl(draftStore),
         clock = clock,
         externalScope = externalScope,
     )
@@ -177,9 +185,9 @@ class ReflectionFormViewModelTest {
         )
         runCurrent()
 
-        assertEquals("rough afternoon", reopened.challenge)
-        assertEquals("stepped back to breathe", reopened.reframe)
-        assertEquals("tea with a friend", reopened.gratitude)
+        assertEquals("rough afternoon", reopened.uiState.value.challenge)
+        assertEquals("stepped back to breathe", reopened.uiState.value.reframe)
+        assertEquals("tea with a friend", reopened.uiState.value.gratitude)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -241,9 +249,9 @@ class ReflectionFormViewModelTest {
         )
         runCurrent()
 
-        assertEquals("", vm.challenge)
-        assertEquals("", vm.reframe)
-        assertEquals("", vm.gratitude)
+        assertEquals("", vm.uiState.value.challenge)
+        assertEquals("", vm.uiState.value.reframe)
+        assertEquals("", vm.uiState.value.gratitude)
         assertTrue(draftStore.storedFor("entry-1") != null)
     }
 
@@ -277,11 +285,11 @@ class ReflectionFormViewModelTest {
         )
         runCurrent()
 
-        assertFalse(vm.isLoading)
-        assertFalse(vm.notFound)
-        assertEquals("unsaved edit", vm.challenge)
-        assertEquals("saved reframe", vm.reframe)
-        assertEquals("more gratitude", vm.gratitude)
+        assertFalse(vm.uiState.value.isLoading)
+        assertFalse(vm.uiState.value.notFound)
+        assertEquals("unsaved edit", vm.uiState.value.challenge)
+        assertEquals("saved reframe", vm.uiState.value.reframe)
+        assertEquals("more gratitude", vm.uiState.value.gratitude)
     }
 
     @Test
@@ -303,9 +311,9 @@ class ReflectionFormViewModelTest {
         )
         runCurrent()
 
-        assertFalse(vm.isLoading)
-        assertTrue(vm.notFound)
-        assertEquals("", vm.challenge)
+        assertFalse(vm.uiState.value.isLoading)
+        assertTrue(vm.uiState.value.notFound)
+        assertEquals("", vm.uiState.value.challenge)
         assertNull(draftStore.storedFor("deleted-entry"))
     }
 
@@ -338,9 +346,9 @@ class ReflectionFormViewModelTest {
             externalScope = backgroundScope,
         )
         runCurrent()
-        assertEquals("", reopened.challenge)
-        assertEquals("", reopened.reframe)
-        assertEquals("", reopened.gratitude)
+        assertEquals("", reopened.uiState.value.challenge)
+        assertEquals("", reopened.uiState.value.reframe)
+        assertEquals("", reopened.uiState.value.gratitude)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -391,9 +399,9 @@ class ReflectionFormViewModelTest {
         )
         runCurrent()
 
-        assertEquals("", vm.challenge)
-        assertEquals("", vm.reframe)
-        assertEquals("", vm.gratitude)
+        assertEquals("", vm.uiState.value.challenge)
+        assertEquals("", vm.uiState.value.reframe)
+        assertEquals("", vm.uiState.value.gratitude)
         assertNull(draftStore.storedFor(null))
     }
 }

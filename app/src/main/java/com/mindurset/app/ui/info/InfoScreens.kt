@@ -37,10 +37,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.ui.common.AppCard
 import com.mindurset.app.ui.profile.DataConsentViewModel
 import com.mindurset.app.ui.profile.ExportDocumentWriter
@@ -62,14 +61,8 @@ fun DataConsentScreen(
     onOpenMemory: () -> Unit = {},
     onOpenEncryptedBackup: () -> Unit = {},
 ) {
-    val container = LocalAppContainer.current
     val context = LocalContext.current
-    val viewModel: DataConsentViewModel = viewModel {
-        DataConsentViewModel(
-            exporter = container.exportLocalData,
-            dataWiper = container.localDataWiper,
-        )
-    }
+    val viewModel: DataConsentViewModel = hiltViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showRevokeDialog by rememberSaveable { mutableStateOf(false) }
 

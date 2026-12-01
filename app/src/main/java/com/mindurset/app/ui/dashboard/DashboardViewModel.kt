@@ -12,6 +12,7 @@ import com.mindurset.app.domain.repository.ProfileRepository
 import com.mindurset.app.domain.repository.SessionStore
 import com.mindurset.app.domain.usecase.DashboardSummary
 import com.mindurset.app.domain.usecase.SummariseDashboard
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.Instant
 import java.time.ZoneId
+import javax.inject.Inject
 
 /** The four visible dashboard states the project asks for. */
 sealed interface DashboardUiState {
@@ -42,8 +44,11 @@ sealed interface DashboardUiState {
  * exposes one StateFlow. Subscribes only while the UI is watching, so it keeps
  * updating live after any check-in or reflection is written and never blocks.
  */
+@HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
-class DashboardViewModel(
+class DashboardViewModel
+@Inject
+constructor(
     private val journalRepository: JournalRepository,
     private val checkInRepository: CheckInRepository,
     private val profileRepository: ProfileRepository,

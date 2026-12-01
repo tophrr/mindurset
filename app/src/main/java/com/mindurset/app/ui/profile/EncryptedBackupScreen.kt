@@ -49,10 +49,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.backup.BackupErrorCode
 import com.mindurset.app.domain.backup.BackupPreview
 import com.mindurset.app.ui.common.AppCard
@@ -67,13 +66,7 @@ import com.mindurset.app.ui.theme.SurfaceWhite
 
 @Composable
 fun EncryptedBackupRoute(onBack: () -> Unit, onOpenJsonExport: () -> Unit = {}) {
-    val container = LocalAppContainer.current
-    val vm: EncryptedBackupViewModel = viewModel {
-        EncryptedBackupViewModel(
-            backupRepository = container.encryptedBackupRepository,
-            sessionStore = container.sessionStore,
-        )
-    }
+    val vm: EncryptedBackupViewModel = hiltViewModel()
     val state by vm.uiState.collectAsStateWithLifecycle()
 
     EncryptedBackupScreen(

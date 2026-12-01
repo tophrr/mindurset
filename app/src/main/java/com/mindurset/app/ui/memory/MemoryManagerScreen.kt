@@ -34,10 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mindurset.app.R
-import com.mindurset.app.di.LocalAppContainer
 import com.mindurset.app.domain.model.MemoryPolicy
 import com.mindurset.app.domain.model.SessionSummary
 import com.mindurset.app.ui.common.AppCard
@@ -61,14 +60,7 @@ import java.time.format.FormatStyle
  */
 @Composable
 fun MemoryManagerRoute(onBack: () -> Unit) {
-    val container = LocalAppContainer.current
-    val vm: MemoryManagerViewModel = viewModel {
-        MemoryManagerViewModel(
-            summaryRepository = container.sessionSummaryRepository,
-            preferencesStore = container.preferencesStore,
-            sessionStore = container.sessionStore,
-        )
-    }
+    val vm: MemoryManagerViewModel = hiltViewModel()
     val state by vm.uiState.collectAsStateWithLifecycle()
 
     MemoryManagerContent(
