@@ -95,8 +95,8 @@ private class HttpGenerationTransport(private val baseUrl: String) : GenerationT
         val connection = URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
-            connection.connectTimeout = TIMEOUT_MILLIS
-            connection.readTimeout = TIMEOUT_MILLIS
+            connection.connectTimeout = CONNECT_TIMEOUT_MILLIS
+            connection.readTimeout = READ_TIMEOUT_MILLIS
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             connection.setRequestProperty("Accept", "application/json")
@@ -117,7 +117,15 @@ private class HttpGenerationTransport(private val baseUrl: String) : GenerationT
     }
 
     private companion object {
-        const val TIMEOUT_MILLIS = 5_000
+        /** A dead endpoint must fail fast; only the response wait is allowed to be slow. */
+        const val CONNECT_TIMEOUT_MILLIS = 5_000
+
+        /**
+         * The Worker is measured, not guessed: p50 4147 ms and p95 6742 ms across the 29 Nov bake-off
+         * (`docs/testing/runs/20261129-model-bakeoff.md`). A 5 s read timeout turned every answer slower
+         * than p50 into the offline fallback, so the wait sits at roughly 1.8x the measured p95.
+         */
+        const val READ_TIMEOUT_MILLIS = 12_000
         const val MAX_RESPONSE_BYTES = 32 * 1024
     }
 }
