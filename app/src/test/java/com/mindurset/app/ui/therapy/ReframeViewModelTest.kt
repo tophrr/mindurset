@@ -214,6 +214,141 @@ class ReframeViewModelTest {
     }
 
     @Test
+    fun `a fresh session has attempted nothing so the offline badge stays hidden`() {
+        val viewModel = viewModel(FakeTransport(GENERATED))
+
+        val state = viewModel.state.value
+
+        assertEquals(0, state.step)
+        assertFalse(state.generating)
+        assertFalse(state.attempted)
+        assertFalse(state.generated)
+        // The screen only renders the offline label when attempted && !generated.
+        assertFalse(state.attempted && !state.generated)
+    }
+
+    @Test
+    fun `a failed request records the attempt and stays ungrounded`() {
+        val viewModel = viewModel(FailingTransport())
+
+        viewModel.setThought("I will fail no matter what")
+        viewModel.next()
+
+        val state = viewModel.state.value
+        assertTrue(state.attempted)
+        assertFalse(state.generating)
+        assertFalse(state.generated)
+        // Now, and only now, the offline label is the honest one.
+        assertTrue(state.attempted && !state.generated)
+    }
+
+    @Test
+    fun `without a client nothing is attempted and the offline badge stays hidden`() {
+        val viewModel = viewModel()
+
+        viewModel.setThought("I will fail no matter what")
+        viewModel.next()
+
+        assertEquals(1, viewModel.state.value.step)
+        assertFalse(viewModel.state.value.attempted)
+        assertFalse(viewModel.state.value.generated)
+    }
+
+    @Test
+    fun `a grounded generation records the attempt and the answer`() {
+        val viewModel = viewModel(FakeTransport(GENERATED))
+
+        viewModel.setThought("I will fail no matter what")
+        viewModel.next()
+
+        val state = viewModel.state.value
+        assertTrue(state.attempted)
+        assertTrue(state.generated)
+        assertFalse(state.generating)
+        assertFalse(state.attempted && !state.generated)
+    }
+
+    @Test
+    fun `restoring a submitted step without a generation row counts as an attempt`() {
+        sessions.session =
+            ReframeSession(
+                id = "s1",
+                userId = "u1",
+                checkInId = null,
+                currentStep = 1,
+                status = "active",
+                promptVersion = null,
+                modelVersion = null,
+                startedAt = 1_700_000_000_000,
+                completedAt = null,
+            )
+        sessions.messages +=
+            SessionMessage("m1", "s1", "thought", "I will fail", 0, 1_700_000_000_000)
+
+        val viewModel = viewModel()
+
+        assertEquals(1, viewModel.state.value.step)
+        assertTrue(viewModel.state.value.attempted)
+        assertFalse(viewModel.state.value.generated)
+    }
+
+    @Test
+    fun `restoring a grounded session shows the grounded label, not the offline one`() {
+        sessions.session =
+            ReframeSession(
+                id = "s1",
+                userId = "u1",
+                checkInId = null,
+                currentStep = 2,
+                status = "active",
+                promptVersion = null,
+                modelVersion = null,
+                startedAt = 1_700_000_000_000,
+                completedAt = null,
+            )
+        sessions.messages +=
+            SessionMessage("m1", "s1", "thought", "I will fail", 0, 1_700_000_000_000)
+        sessions.messages +=
+            SessionMessage(
+                "m2",
+                "s1",
+                ReframeViewModel.ROLE_GENERATION,
+                "all-or-nothing thinking\nA fairer reading",
+                ReframeViewModel.GENERATION_SEQUENCE,
+                1_700_000_001_000,
+                sourceIds = listOf("who-stress-01#p3"),
+            )
+
+        val viewModel = viewModel()
+
+        // `generated` is checked before `attempted`, so the grounded label wins on its own.
+        assertTrue(viewModel.state.value.generated)
+        assertFalse(viewModel.state.value.attempted && !viewModel.state.value.generated)
+        assertEquals(listOf("who-stress-01#p3"), viewModel.state.value.sources)
+    }
+
+    @Test
+    fun `restoring an untouched session has not attempted a reading`() {
+        sessions.session =
+            ReframeSession(
+                id = "s1",
+                userId = "u1",
+                checkInId = null,
+                currentStep = 0,
+                status = "active",
+                promptVersion = null,
+                modelVersion = null,
+                startedAt = 1_700_000_000_000,
+                completedAt = null,
+            )
+
+        val viewModel = viewModel()
+
+        assertEquals(0, viewModel.state.value.step)
+        assertFalse(viewModel.state.value.attempted)
+    }
+
+    @Test
     fun `L3 at step 0 halts at crisis without persisting or calling client`() {
         val transport = NeverCalledTransport()
         val viewModel = viewModel(transport)

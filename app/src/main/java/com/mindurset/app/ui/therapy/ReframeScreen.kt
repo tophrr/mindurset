@@ -159,7 +159,8 @@ fun ReframeScreen(onBack: () -> Unit, onFinished: () -> Unit, onCrisis: (RiskLev
                     }
                 }
 
-                else -> {
+                // Only after a request has actually been made: the opening screen runs before it.
+                state.attempted -> {
                     Text(
                         text = stringResource(R.string.reframe_offline_label),
                         style = MaterialTheme.typography.labelSmall,
