@@ -6,14 +6,18 @@
 
 export const EMBED_MODEL = "@cf/baai/bge-m3";
 
-// Cosine-similarity floor for a citation, measured rather than guessed. On
-// 19 November, bge-m3 against the twenty-one sections of corpus v1: a relevant
-// query peaks between 0.47 and 0.54 ("kepalaku penuh, susah fokus, badan lemas"
-// reached 0.538 on stress#exam-pressure), while an unrelated one stays at or
-// below 0.37 ("cara membuat kue bolu kukus" reached 0.368 on
-// action#make-the-step-concrete). 0.42 sits in that gap. The forty-case
-// evaluation run has to re-check the number instead of inheriting it.
-export const MIN_SCORE = 0.42;
+// Cosine-similarity floor for a citation, measured rather than guessed.
+//
+// Corpus 1.0.0 (21 card sections, 19 November): a relevant query peaked between
+// 0.47 and 0.54, an unrelated one stayed at or below 0.37, so 0.42 sat in the gap.
+//
+// Corpus 2.0.0 (160 sections, 1 December, index rebuilt and processed): ten
+// relevant queries in English and Indonesian scored top-1 0.550 / 0.551 (min /
+// p10) / 0.592 (median) / 0.749 (max), six unrelated queries 0.380 (median) /
+// 0.427 (max). The old 0.42 would have admitted every unrelated query, so the
+// floor moves to 0.50: 0.073 above the highest unrelated score and 0.050 below
+// the lowest relevant one. Re-measure, do not inherit, when the corpus changes.
+export const MIN_SCORE = 0.5;
 
 /** The one call this module makes on the shared `AI` platform binding. */
 export interface EmbeddingBinding {

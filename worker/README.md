@@ -41,7 +41,7 @@ Without a binding or a successful model call, every generation endpoint returns 
 
 `retrieve` still runs the deterministic keyword score, and that is the path when no index is
 configured. When the `VECTORIZE` binding is present, `retrieveSemantic` embeds the query with
-`@cf/baai/bge-m3`, asks the index for the top k, and keeps only hits at or above `MIN_SCORE` (0.42).
+`@cf/baai/bge-m3`, asks the index for the top k, and keeps only hits at or above `MIN_SCORE` (0.50).
 Below that floor, or on any binding, model or index error, it returns the keyword result, so CI and
 the offline fallback behave exactly as before.
 
@@ -58,9 +58,12 @@ npx wrangler vectorize insert mindurset-corpus --file .vectors.ndjson
 The reindex script mirrors the corpus chunking, so every vector id is a `<topic>#<section>` the
 Worker can resolve. It is run by hand, never in CI; `--upload` posts the same file directly.
 
-The floor exists because an unrelated query still lands on the nearest section: measured on 19 November
-against the twenty-one indexed sections, a relevant query peaks at 0.47 to 0.54 while an unrelated one
-stays at or below 0.37, so 0.42 separates them. Workers AI's free
+The floor exists because an unrelated query still lands on the nearest section. Corpus 2.0.0 holds 160
+sections, so the number was measured again on 1 December against the rebuilt index: ten relevant
+queries in English and Indonesian peak at 0.550 (min) with a median of 0.592, while six unrelated ones
+stay at or below 0.427. `MIN_SCORE` is 0.50, which is 0.073 above the highest unrelated score and 0.050
+below the lowest relevant one. Re-measure whenever the corpus changes instead of inheriting the number.
+Workers AI's free
 allocation is 10,000 Neurons/day and Vectorize's free plan allows 30M queried and 5M stored vector
 dimensions per month; this corpus stores about 1,024 per excerpt.
 
