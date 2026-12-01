@@ -38,6 +38,10 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+function draftResponse(): Response {
+  return jsonResponse({ choices: [{ message: { content: JSON.stringify(draft) } }] });
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -47,10 +51,12 @@ describe("openAiCompatibleClient", () => {
     const calls: { url: string; init: RequestInit }[] = [];
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
       calls.push({ url, init });
-      return jsonResponse({ choices: [{ message: { content: JSON.stringify(draft) } }] });
+      return draftResponse();
     });
 
-    const client = openAiCompatibleClient(GOOGLE_AI_STUDIO_OPENAI_URL, "k-123", "gemini-3.1-flash-lite");
+    const client = openAiCompatibleClient(GOOGLE_AI_STUDIO_OPENAI_URL, "k-123", [
+      "gemini-3.5-flash-lite",
+    ]);
     await expect(client.generate(input)).resolves.toEqual(draft);
 
     expect(calls).toHaveLength(1);
@@ -64,34 +70,74 @@ describe("openAiCompatibleClient", () => {
       temperature: number;
       max_tokens: number;
     };
-    expect(body.model).toBe("gemini-3.1-flash-lite");
+    expect(body.model).toBe("gemini-3.5-flash-lite");
     expect(body.temperature).toBe(0.3);
     expect(body.max_tokens).toBe(900);
     expect(body.messages.length).toBeGreaterThan(1);
+    expect(client.version).toBe("gemini-3.5-flash-lite");
   });
 
   it("strips a trailing slash from the base url", async () => {
     const seen: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => {
       seen.push(url);
-      return jsonResponse({ choices: [{ message: { content: JSON.stringify(draft) } }] });
+      return draftResponse();
     });
 
-    const client = openAiCompatibleClient("https://proxy.test/v1/", "k", "m");
-    await client.generate(input);
+    await openAiCompatibleClient("https://proxy.test/v1/", "k", ["m"]).generate(input);
     expect(seen[0]).toBe("https://proxy.test/v1/chat/completions");
   });
 
-  it("returns null on a non-2xx answer so the pipeline keeps its fallback", async () => {
-    vi.stubGlobal("fetch", async () => jsonResponse({ error: { message: "no" } }, 429));
-    const client = openAiCompatibleClient(GOOGLE_AI_STUDIO_OPENAI_URL, "k", "m");
-    await expect(client.generate(input)).resolves.toBeNull();
+  it("falls through to the next model when the first one is busy", async () => {
+    const models: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const model = (JSON.parse(String(init.body)) as { model: string }).model;
+      models.push(model);
+      if (model === "gemini-3.5-flash-lite") {
+        return jsonResponse({ error: { code: 503, status: "UNAVAILABLE" } }, 503);
+      }
+      return draftResponse();
+    });
+
+    const client = openAiCompatibleClient(GOOGLE_AI_STUDIO_OPENAI_URL, "k", [
+      "gemini-3.5-flash-lite",
+      "gemini-3.5-flash",
+    ]);
+    await expect(client.generate(input)).resolves.toEqual(draft);
+    expect(models).toEqual(["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash"]);
+    expect(client.version).toBe("gemini-3.5-flash");
+  });
+
+  it("does not retry a hard failure and moves on to the next model", async () => {
+    const models: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const model = (JSON.parse(String(init.body)) as { model: string }).model;
+      models.push(model);
+      return model === "gone" ? jsonResponse({ error: "model not found" }, 404) : draftResponse();
+    });
+
+    await openAiCompatibleClient(GOOGLE_AI_STUDIO_OPENAI_URL, "k", ["gone", "alive"]).generate(input);
+    expect(models).toEqual(["gone", "alive"]);
+  });
+
+  it("returns null when every model stays busy, so the pipeline keeps its fallback", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      calls.push((JSON.parse(String(init.body)) as { model: string }).model);
+      return jsonResponse({ error: "busy" }, 503);
+    });
+
+    await expect(
+      openAiCompatibleClient(GOOGLE_AI_STUDIO_OPENAI_URL, "k", ["a", "b"]).generate(input),
+    ).resolves.toBeNull();
+    expect(calls).toEqual(["a", "a", "b", "b"]);
   });
 
   it("returns null when the body is not JSON", async () => {
     vi.stubGlobal("fetch", async () => new Response("<html>gateway</html>", { status: 200 }));
-    const client = openAiCompatibleClient(GOOGLE_AI_STUDIO_OPENAI_URL, "k", "m");
-    await expect(client.generate(input)).resolves.toBeNull();
+    await expect(
+      openAiCompatibleClient(GOOGLE_AI_STUDIO_OPENAI_URL, "k", ["m"]).generate(input),
+    ).resolves.toBeNull();
   });
 });
 

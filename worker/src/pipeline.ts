@@ -328,11 +328,15 @@ export function health(env: Env = {}): { ok: true; build: string } {
 
 function selectModelClient(env: Env): ModelClient | null {
   if (env.DEV_MODEL?.trim().toLowerCase() === "local") return localModelClient();
-  const model = env.MODEL_ID?.trim() || MODEL_ID;
+  const models = (env.MODEL_ID?.trim() || MODEL_ID)
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+  const model = models[0] ?? MODEL_ID;
   const baseUrl = env.MODEL_BASE_URL?.trim();
   if (baseUrl) {
     const apiKey = env.MODEL_API_KEY?.trim();
-    return apiKey ? openAiCompatibleClient(baseUrl, apiKey, model) : null;
+    return apiKey ? openAiCompatibleClient(baseUrl, apiKey, models) : null;
   }
   const ai = env.AI;
   if (!ai) return null;

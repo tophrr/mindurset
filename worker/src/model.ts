@@ -109,31 +109,59 @@ export const GOOGLE_AI_STUDIO_OPENAI_URL = "https://generativelanguage.googleapi
 export function openAiCompatibleClient(
   baseUrl: string,
   apiKey: string,
-  model: string,
+  models: string[],
 ): ModelClient {
   const endpoint = `${baseUrl.replace(/\/+$/, "")}/chat/completions`;
+  let served = models[0] ?? "";
   return {
-    version: model,
+    get version(): string {
+      return served;
+    },
     async generate(input) {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages: buildMessages(input),
-          max_tokens: 900,
-          temperature: 0.3,
-        }),
-      });
-      if (!response.ok) return null;
-      const payload: unknown = await response.json().catch(() => null);
-      const text = extractModelText(payload);
-      return text ? parseJsonObject(text) : null;
+      for (const model of models) {
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const result = await requestDraft(endpoint, apiKey, model, input);
+          if (result.kind === "draft") {
+            served = model;
+            return result.draft;
+          }
+          if (result.kind === "transient") continue;
+          break;
+        }
+      }
+      return null;
     },
   };
+}
+
+type Attempt = { kind: "draft"; draft: Record<string, unknown> } | { kind: "transient" } | { kind: "failed" };
+
+/** A 429 or 5xx is a provider spike worth one immediate retry; anything else is final. */
+async function requestDraft(
+  endpoint: string,
+  apiKey: string,
+  model: string,
+  input: PromptInput,
+): Promise<Attempt> {
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages: buildMessages(input),
+      max_tokens: 900,
+      temperature: 0.3,
+    }),
+  });
+  if (response.status === 429 || response.status >= 500) return { kind: "transient" };
+  if (!response.ok) return { kind: "failed" };
+  const payload: unknown = await response.json().catch(() => null);
+  const text = extractModelText(payload);
+  const draft = text ? parseJsonObject(text) : null;
+  return draft ? { kind: "draft", draft } : { kind: "failed" };
 }
 
 function buildLocalDraft(input: PromptInput): Record<string, unknown> | null {
