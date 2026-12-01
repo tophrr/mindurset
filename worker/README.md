@@ -39,8 +39,9 @@ Without a binding or a successful model call, every generation endpoint returns 
 
 ## Retrieval: keyword first, vector when configured
 
-`retrieve` still runs the deterministic keyword score, and that is the path when no index is
-configured. When the `VECTORIZE` binding is present, `retrieveSemantic` embeds the query with
+`retrieve` still runs the deterministic keyword score, over the seven card topics only (21 sections):
+it has no score floor, so the WHO and paper material of corpus 2.0.0 must never arrive that way. When
+the `VECTORIZE` binding is present, `retrieveSemantic` embeds the query with
 `@cf/baai/bge-m3`, asks the index for the top k, and keeps only hits at or above `MIN_SCORE` (0.50).
 Below that floor, or on any binding, model or index error, it returns the keyword result, so CI and
 the offline fallback behave exactly as before.
