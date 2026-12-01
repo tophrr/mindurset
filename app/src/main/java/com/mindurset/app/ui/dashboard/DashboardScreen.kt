@@ -26,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,6 +50,7 @@ import com.mindurset.app.domain.model.CheckIn
 import com.mindurset.app.domain.model.Emotion
 import com.mindurset.app.domain.model.JournalEntry
 import com.mindurset.app.domain.model.OutreachEntryPoint
+import com.mindurset.app.domain.recommend.RecommendationIds
 import com.mindurset.app.domain.usecase.DashboardSummary
 import com.mindurset.app.ui.common.AppCard
 import com.mindurset.app.ui.common.CircleIconButton
@@ -79,7 +79,8 @@ import java.util.Date
  * ViewModel observes Room Flows, so writing a check-in or reflection refreshes it
  * without a restart. The layout mirrors the UI mockup: monoline top-bar icons, a
  * greeting block, the daily check-in card, two shortcut cards, a recommendation
- * checklist and the latest reflections - all on the CanvasBlue background.
+ * checklist ordered from today's local signals and the latest reflections - all on the
+ * CanvasBlue background.
  */
 @Composable
 fun DashboardScreen(
@@ -92,6 +93,7 @@ fun DashboardScreen(
 ) {
     val vm: DashboardViewModel = hiltViewModel()
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val recommendations by vm.recommendations.collectAsStateWithLifecycle()
     val contactViewModel: CrisisContactViewModel = hiltViewModel()
     val contactState by contactViewModel.state.collectAsStateWithLifecycle()
     var outreachSheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -121,6 +123,8 @@ fun DashboardScreen(
             is DashboardUiState.Empty ->
                 DashboardBody(
                     summary = DashboardSummary.EMPTY,
+                    recommendations = recommendations,
+                    onToggleRecommendation = vm::toggleRecommendation,
                     onOpenCheckIn = onOpenCheckIn,
                     onOpenReflection = onOpenReflection,
                     onOpenCompanion = onOpenCompanion,
@@ -133,6 +137,8 @@ fun DashboardScreen(
             is DashboardUiState.Content ->
                 DashboardBody(
                     summary = current.summary,
+                    recommendations = recommendations,
+                    onToggleRecommendation = vm::toggleRecommendation,
                     onOpenCheckIn = onOpenCheckIn,
                     onOpenReflection = onOpenReflection,
                     onOpenCompanion = onOpenCompanion,
@@ -169,6 +175,8 @@ fun DashboardScreen(
 @Composable
 private fun DashboardBody(
     summary: DashboardSummary,
+    recommendations: RecommendationState,
+    onToggleRecommendation: (String) -> Unit,
     onOpenCheckIn: (Emotion) -> Unit,
     onOpenReflection: () -> Unit,
     onOpenCompanion: () -> Unit,
@@ -191,7 +199,7 @@ private fun DashboardBody(
         item { StatChips(summary = summary) }
         item { DailyCheckInCard(today = summary.todayCheckIn, onOpenCheckIn = onOpenCheckIn) }
         item { ShortcutRow(onOpenCompanion = onOpenCompanion, onOpenReflection = onOpenReflection) }
-        item { RecommendCard() }
+        item { RecommendCard(state = recommendations, onToggle = onToggleRecommendation) }
         item {
             ReflectionsHeader(onSeeAll = onOpenReflection)
         }
@@ -650,28 +658,33 @@ private fun OutreachRow(onOpenOutreach: () -> Unit) {
 
 /* ------------------------------------------------------------ recommend */
 
-private val RecommendLabels = listOf(
-    R.string.dashboard_recommend_1,
-    R.string.dashboard_recommend_2,
-    R.string.dashboard_recommend_3,
-    R.string.dashboard_recommend_4,
-    R.string.dashboard_recommend_5,
+/**
+ * Copy for every suggestion id. A missing entry is dropped rather than rendered blank, so a new
+ * id in the domain can never leave an empty row in the card.
+ */
+private val RecommendLabels = mapOf(
+    RecommendationIds.COOK_A_RECIPE to R.string.dashboard_recommend_1,
+    RecommendationIds.TALK_TO_SOMEONE to R.string.dashboard_recommend_2,
+    RecommendationIds.MEDITATE_AND_GRATITUDE to R.string.dashboard_recommend_3,
+    RecommendationIds.LEARN_SOMETHING_NEW to R.string.dashboard_recommend_4,
+    RecommendationIds.READ_ONE_CHAPTER to R.string.dashboard_recommend_5,
 )
 
 @Composable
-private fun RecommendCard() {
-    // Local-only: the checklist is a gentle nudge, not persisted data.
-    val checked = remember { mutableStateListOf(false, false, false, false, false) }
+private fun RecommendCard(state: RecommendationState, onToggle: (String) -> Unit) {
     AppCard {
         SectionTitle(text = stringResource(R.string.dashboard_recommend_title))
         Spacer(modifier = Modifier.size(8.dp))
-        RecommendLabels.forEachIndexed { index, labelRes ->
-            RecommendRow(
-                label = stringResource(labelRes),
-                checked = checked[index],
-                onToggle = { checked[index] = !checked[index] },
-            )
-        }
+        // The order comes from the domain mapping; a day with no data keeps the neutral list.
+        state.suggestions
+            .mapNotNull { id -> RecommendLabels[id]?.let { labelRes -> id to labelRes } }
+            .forEach { (id, labelRes) ->
+                RecommendRow(
+                    label = stringResource(labelRes),
+                    checked = id in state.checked,
+                    onToggle = { onToggle(id) },
+                )
+            }
     }
 }
 
