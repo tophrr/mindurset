@@ -28,7 +28,7 @@ and when a reply does not arrive the app shows a written exercise instead and sa
 | Companion | A typed client for the Worker behind a frozen response contract, with citations and an offline fallback   |
 | Reminders | A daily reminder scheduled with WorkManager, skipped inside the quiet hours the person sets               |
 | Worker    | TypeScript on Cloudflare Workers, retrieval over a bundled corpus, an output guardrail and a streaming endpoint |
-| DI        | Manual dependency container in `di/AppContainer.kt`, provided through a `CompositionLocal`                 |
+| DI        | Hilt 2.60.1 through KSP: Room, DataStore, repository, Worker-client and reminder modules under `di/`, with `@HiltViewModel` and `hiltViewModel()` at every screen |
 
 ## Module and package structure
 
@@ -40,9 +40,9 @@ app/
   build.gradle.kts                       the android app module, namespace com.mindurset.app
   src/main/AndroidManifest.xml
   src/main/java/com/mindurset/app/
-    MindUrSetApp.kt                      Application class, owns the AppContainer
+    MindUrSetApp.kt                      @HiltAndroidApp application class
     MainActivity.kt                      single activity, resolves the start destination from the session
-    di/AppContainer.kt                   manual dependency graph and the LocalAppContainer CompositionLocal
+    di/                                  Hilt modules: database, DataStore, repositories, Worker client, reminder
     data/
       local/                             Room database, entities, daos and migrations
       prefs/                             session, preferences and the app locale

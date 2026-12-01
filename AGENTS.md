@@ -25,7 +25,7 @@ instead. There is no account server, no session on a backend and no model creden
 | Kotlin / Compose plugin | 2.4.20 | Version changes need a PR |
 | KSP / Room / DataStore | 2.3.12 / 2.8.5 / 1.2.1 | Same |
 | SDK | compileSdk 37, targetSdk 36, minSdk 26 | Same |
-| DI | manual `di/AppContainer.kt` | No Hilt, no Koin |
+| DI | Hilt 2.60.1 via KSP: `di/DatabaseModule`, `di/DataStoreModule`, `di/RepositoryModule`, `di/RemoteModule`, `di/ReminderModule`, `di/AppModule` | No manual container, no kapt, no Koin |
 | Theme | light only (`darkTheme = false`) | No theme toggle without design sign-off |
 | JDK | from `~/.gradle/gradle.properties` (`org.gradle.java.home`) | Do not edit that file |
 
