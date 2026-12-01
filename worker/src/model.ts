@@ -23,6 +23,10 @@ export interface AiBinding {
       max_tokens?: number;
       temperature?: number;
     },
+    options?: {
+      gateway?: { id: string };
+      returnRawResponse?: boolean;
+    },
   ): Promise<unknown>;
 }
 
@@ -74,16 +78,59 @@ function parseJsonObject(text: string): Record<string, unknown> | null {
   }
 }
 
-export function workersAiClient(ai: AiBinding, model: string): ModelClient {
+export function workersAiClient(ai: AiBinding, model: string, gatewayId?: string): ModelClient {
+  const options = gatewayId ? { gateway: { id: gatewayId } } : undefined;
   return {
     version: model,
     async generate(input) {
-      const output = await ai.run(model, {
-        messages: buildMessages(input),
-        max_tokens: 900,
-        temperature: 0.3,
-      });
+      const output = await ai.run(
+        model,
+        {
+          messages: buildMessages(input),
+          max_tokens: 900,
+          temperature: 0.3,
+        },
+        options,
+      );
       const text = extractModelText(output);
+      return text ? parseJsonObject(text) : null;
+    },
+  };
+}
+
+export const GOOGLE_AI_STUDIO_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+
+/**
+ * Any endpoint that speaks the OpenAI chat-completions schema: Google AI Studio,
+ * a self-hosted proxy, or another gateway. The key never leaves the Worker; a
+ * non-2xx answer returns null so the pipeline keeps its offline fallback instead
+ * of surfacing a provider error to the client.
+ */
+export function openAiCompatibleClient(
+  baseUrl: string,
+  apiKey: string,
+  model: string,
+): ModelClient {
+  const endpoint = `${baseUrl.replace(/\/+$/, "")}/chat/completions`;
+  return {
+    version: model,
+    async generate(input) {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: buildMessages(input),
+          max_tokens: 900,
+          temperature: 0.3,
+        }),
+      });
+      if (!response.ok) return null;
+      const payload: unknown = await response.json().catch(() => null);
+      const text = extractModelText(payload);
       return text ? parseJsonObject(text) : null;
     },
   };
