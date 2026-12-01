@@ -29,6 +29,7 @@ object Routes {
     const val ENCRYPTED_BACKUP = "encrypted_backup"
     const val MEMORY = "memory"
     const val ABOUT = "about"
+    const val LICENCES = "licences"
 
     const val CHECK_IN_ROUTE = "$CHECK_IN?$ARG_EMOTION={$ARG_EMOTION}"
     const val CRISIS_ROUTE = "$CRISIS?$ARG_LEVEL={$ARG_LEVEL}&$ARG_FRIEND={$ARG_FRIEND}"

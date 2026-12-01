@@ -73,6 +73,7 @@ import com.mindurset.app.ui.menu.AppDrawer
 import com.mindurset.app.ui.onboarding.OnboardingScreen
 import com.mindurset.app.ui.profile.CounsellorSummaryRoute
 import com.mindurset.app.ui.profile.EncryptedBackupRoute
+import com.mindurset.app.ui.profile.LicencesScreen
 import com.mindurset.app.ui.profile.ProfileEditScreen
 import com.mindurset.app.ui.profile.ProfileScreen
 import com.mindurset.app.ui.profile.SettingsScreen
@@ -405,6 +406,7 @@ fun MindUrSetNavigation(
                         onDataConsent = { navController.navigate(Routes.DATA_CONSENT) },
                         onCounsellorSummary = { navController.navigate(Routes.COUNSELLOR_SUMMARY) },
                         onEncryptedBackup = { navController.navigate(Routes.ENCRYPTED_BACKUP) },
+                        onLicences = { navController.navigate(Routes.LICENCES) },
                         onLogout = {
                             navController.navigate(Routes.LOGIN) { popUpTo(0) { inclusive = true } }
                         },
@@ -451,6 +453,7 @@ fun MindUrSetNavigation(
                     MemoryManagerRoute(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.ABOUT) { AboutScreen(onBack = { navController.popBackStack() }) }
+                composable(Routes.LICENCES) { LicencesScreen(onBack = { navController.popBackStack() }) }
             }
 
             if (logoutDialogVisible) {
