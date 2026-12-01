@@ -159,4 +159,20 @@
     <string name="about_license_note">Anda boleh menggunakan ulang kode di bawah Apache-2.0 dan korpus di bawah ketentuan Creative Commons-nya.</string>
 
     <string name="profile_calendar_effort_hint">Setiap titik adalah check-in, reframe yang selesai, atau aksi yang selesai — maksimal tiga sehari.</string>
+
+    <!-- Licences and credits -->
+    <string name="licences_title">Lisensi dan kredit</string>
+    <string name="licences_section_sources">Sumber</string>
+    <string name="licences_card_library_title">Pustaka kartu Mind-Ur-Set</string>
+    <string name="licences_card_library_body">Ditulis oleh proyek ini. Lisensi: MIT.</string>
+    <string name="licences_dwm_title">Doing What Matters in Times of Stress</string>
+    <string name="licences_dwm_body">World Health Organization, 2020. ISBN 978-92-4-000391-0. Edisi bahasa Inggris dan bahasa Indonesia. Lisensi: CC BY-NC-SA 3.0 IGO.</string>
+    <string name="licences_pmplus_title">Problem Management Plus (PM+)</string>
+    <string name="licences_pmplus_body">World Health Organization, dokumen WHO/MSD/MER/18.5, versi 1.1. Lisensi: CC BY-NC-SA 3.0 IGO.</string>
+    <string name="licences_pmplus_translation_note">Teks bahasa Indonesia adalah terjemahan tidak resmi yang belum ditinjau WHO.</string>
+    <string name="licences_thought_record_title">Modul catatan pikiran</string>
+    <string name="licences_thought_record_body">Karya sendiri proyek ini, ditulis ulang dari Beck (1979).</string>
+    <string name="licences_section_notice">Pemberitahuan lisensi</string>
+    <string name="licences_notice_body">Mind-Ur-Set dan korpus turunannya menggunakan materi ini hanya untuk penggunaan nonkomersial. Lisensi Creative Commons Attribution-NonCommercial-ShareAlike 3.0 IGO (CC BY-NC-SA 3.0 IGO) mewajibkan atribusi dan share-alike, sehingga apa pun yang diturunkan dari teks WHO tetap berada di bawah lisensi yang sama.</string>
+    <string name="licences_notice_file">Pemberitahuan lengkap ada di berkas repositori CORPUS-NOTICE.md.</string>
 </resources>

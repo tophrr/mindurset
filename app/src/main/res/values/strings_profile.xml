@@ -161,4 +161,20 @@
     <string name="about_license_corpus">Wellbeing corpus and content are released under CC BY-NC-SA 3.0 IGO.</string>
     <string name="about_license_note">You may reuse the code under Apache-2.0 and the corpus under its Creative Commons terms.</string>
     <string name="profile_calendar_effort_hint">Each dot is a check-in, a finished reframe or a finished action, up to three a day.</string>
+
+    <!-- Licences and credits -->
+    <string name="licences_title">Licences and credits</string>
+    <string name="licences_section_sources">Sources</string>
+    <string name="licences_card_library_title">Mind-Ur-Set card library</string>
+    <string name="licences_card_library_body">Written by this project. Licence: MIT.</string>
+    <string name="licences_dwm_title">Doing What Matters in Times of Stress</string>
+    <string name="licences_dwm_body">World Health Organization, 2020. ISBN 978-92-4-000391-0. English and Indonesian editions. Licence: CC BY-NC-SA 3.0 IGO.</string>
+    <string name="licences_pmplus_title">Problem Management Plus (PM+)</string>
+    <string name="licences_pmplus_body">World Health Organization, document WHO/MSD/MER/18.5, version 1.1. Licence: CC BY-NC-SA 3.0 IGO.</string>
+    <string name="licences_pmplus_translation_note">The Indonesian text is an unofficial translation that WHO has not reviewed.</string>
+    <string name="licences_thought_record_title">Thought-record module</string>
+    <string name="licences_thought_record_body">Own work by this project, rewritten from Beck (1979).</string>
+    <string name="licences_section_notice">Licence notice</string>
+    <string name="licences_notice_body">Mind-Ur-Set and the corpus derived from it use this material for non-commercial purposes only. The Creative Commons Attribution-NonCommercial-ShareAlike 3.0 IGO licence (CC BY-NC-SA 3.0 IGO) requires attribution and share-alike, so anything derived from the WHO text stays under the same licence.</string>
+    <string name="licences_notice_file">The full notice is in the repository file CORPUS-NOTICE.md.</string>
 </resources>
