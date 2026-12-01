@@ -61,9 +61,9 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3 4 5 6; do
-            if body=$(curl -fsS "$HEALTH_URL"); then
-              echo "$body"
-              echo "$body" | jq -e --arg sha "$GITHUB_SHA" '.ok == true and .build == $sha'
+            body=$(curl -fsS "$HEALTH_URL" || true)
+            echo "$body"
+            if echo "$body" | jq -e --arg sha "$GITHUB_SHA" '.ok == true and .build == $sha' > /dev/null; then
               exit 0
             fi
             echo "attempt $attempt: health not ready, retrying in 5s"
