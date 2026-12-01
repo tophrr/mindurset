@@ -73,7 +73,7 @@ private class CapturingTransport(private val response: String) : GenerationTrans
     var lastBody: String? = null
         private set
 
-    override suspend fun post(path: String, body: String): String {
+    override suspend fun post(path: String, body: String, headers: Map<String, String>): String {
         lastPath = path
         lastBody = body
         return response

@@ -31,3 +31,5 @@ Deciders:
 | 0007 | The ASQ step asks the published items and keeps no answers | accepted |
 | 0008 | A vector index for retrieval, and when the build catches up | accepted |
 | 0009 | Hilt replaces the manual dependency container | accepted |
+| 0010 | Chat history stays on the device and is sent per request | accepted |
+| 0011 | The client token is a speed bump, not authentication | accepted |

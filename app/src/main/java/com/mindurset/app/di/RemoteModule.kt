@@ -13,5 +13,8 @@ import javax.inject.Singleton
 object RemoteModule {
     @Provides
     @Singleton
-    fun provideGenerationClient(): GenerationClient = GenerationClient(BuildConfig.GENERATION_BASE_URL)
+    fun provideGenerationClient(): GenerationClient = GenerationClient(
+        baseUrl = BuildConfig.GENERATION_BASE_URL,
+        clientToken = BuildConfig.CLIENT_TOKEN,
+    )
 }

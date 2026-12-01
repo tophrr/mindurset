@@ -36,6 +36,19 @@ android {
         // The Worker endpoint the app talks to. Release builds take the deployed Worker declared in
         // buildTypes.release below; an empty value still means "offline only".
         buildConfigField("String", "GENERATION_BASE_URL", "\"\"")
+
+        // The client token the Worker asks for while its CLIENT_TOKEN secret is set. A Gradle
+        // property wins over the environment so a local build can point at a gated `wrangler dev`
+        // without exporting anything:
+        //   ./gradlew :app:assembleDebug -Pmindurset.clientToken=<token>
+        // It is a speed bump, not a secret: the value is readable in the APK once shipped. An empty
+        // default keeps a contributor build compiling and talking to an ungated Worker.
+        val clientToken =
+            (project.findProperty("mindurset.clientToken") as String?)
+                ?: System.getenv("MINDURSET_CLIENT_TOKEN")
+                ?: ""
+        val escapedClientToken = clientToken.replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "CLIENT_TOKEN", "\"$escapedClientToken\"")
     }
 
     // The release keystore. Two sources, because the two places that build a release cannot share a

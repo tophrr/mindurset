@@ -121,7 +121,7 @@ class ReframeOfflineFallbackIntegrationTest {
     private class OfflineFallbackTransport : GenerationTransport {
         val called = CompletableDeferred<Unit>()
 
-        override suspend fun post(path: String, body: String): String {
+        override suspend fun post(path: String, body: String, headers: Map<String, String>): String {
             called.complete(Unit)
             return JSONObject()
                 .put("message", "Take a steady breath and look at one small piece.")

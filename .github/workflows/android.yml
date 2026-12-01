@@ -141,6 +141,9 @@ jobs:
           MINDURSET_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           MINDURSET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           MINDURSET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # The Worker's client token, baked into BuildConfig so the signed APK passes the gate.
+          # An empty value is fine: the build compiles and the Worker stays open while its secret is unset.
+          MINDURSET_CLIENT_TOKEN: ${{ secrets.MINDURSET_CLIENT_TOKEN }}
         run: ./gradlew :app:assembleRelease :app:bundleRelease -Dorg.gradle.java.home="$JAVA_HOME" --console=plain
 
       # An unsigned APK is exactly the failure this job exists to catch, so verify rather than trust.

@@ -187,7 +187,7 @@ class SummaryWorkerTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         lateinit var worker: SummaryWorker
         val cancellingTransport = object : GenerationTransport {
-            override suspend fun post(path: String, body: String): String {
+            override suspend fun post(path: String, body: String, headers: Map<String, String>): String {
                 worker.cancelPending()
                 sessionStore.signOut()
                 return summaryReply
@@ -217,7 +217,7 @@ private class RecordingTransport(vararg responses: String) : GenerationTransport
     var lastBody: String? = null
         private set
 
-    override suspend fun post(path: String, body: String): String {
+    override suspend fun post(path: String, body: String, headers: Map<String, String>): String {
         calls += 1
         lastPath = path
         lastBody = body
@@ -226,7 +226,8 @@ private class RecordingTransport(vararg responses: String) : GenerationTransport
 }
 
 private class FailingTransport : GenerationTransport {
-    override suspend fun post(path: String, body: String): String = throw IOException("offline")
+    override suspend fun post(path: String, body: String, headers: Map<String, String>): String =
+        throw IOException("offline")
 }
 
 private class InMemorySummaryRepository : SessionSummaryRepository {

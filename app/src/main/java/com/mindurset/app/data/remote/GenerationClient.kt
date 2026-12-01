@@ -12,8 +12,19 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 interface GenerationTransport {
-    suspend fun post(path: String, body: String): String
+    /**
+     * [headers] carries the client token when this build has one. It is a map rather than a fixed
+     * field so a fake transport can assert exactly what left the client, and so the header stays
+     * absent — not empty — when the build carries no token.
+     */
+    suspend fun post(path: String, body: String, headers: Map<String, String> = emptyMap()): String
 }
+
+/**
+ * The header the Worker checks against its `CLIENT_TOKEN` secret. It is a speed bump, not
+ * authentication: anyone can read it out of the APK (see `docs/decisions/0011-...`).
+ */
+const val CLIENT_TOKEN_HEADER = "x-mindurset-client"
 
 /** The Worker's own label for a response it produced without reaching the model. */
 const val OFFLINE_MODEL_VERSION = "offline-fallback"
@@ -21,6 +32,11 @@ const val OFFLINE_MODEL_VERSION = "offline-fallback"
 class GenerationClient(
     private val baseUrl: String,
     private val transport: GenerationTransport = HttpGenerationTransport(baseUrl),
+    /**
+     * The client token from `BuildConfig.CLIENT_TOKEN`, empty in a contributor build. It is sent
+     * only when non-blank, so an ungated deployment and a build without the value behave as before.
+     */
+    private val clientToken: String = "",
 ) {
     /**
      * One chat turn.
@@ -94,12 +110,21 @@ class GenerationClient(
         // A build without an endpoint never sends the line: the screen shows the offline exercise
         // instead. This is what keeps a debug-only address out of a shipped APK.
         if (baseUrl.isBlank()) throw IOException("no generation endpoint is configured in this build")
-        val response = GenerationResponseParser.parse(transport.post(path, request))
+        val response = GenerationResponseParser.parse(transport.post(path, request, clientHeaders()))
         // An answer that cites nothing, or that the Worker says it produced offline, is not grounded.
         if (response.sourceIds.isEmpty() || response.modelVersion == OFFLINE_MODEL_VERSION) {
             throw UngroundedGenerationException()
         }
         return response
+    }
+
+    /**
+     * The client token, when this build carries one. One place for all three routes, so a new
+     * generation call cannot forget it and an empty token cannot send an empty header.
+     */
+    private fun clientHeaders(): Map<String, String> {
+        val token = clientToken.trim()
+        return if (token.isEmpty()) emptyMap() else mapOf(CLIENT_TOKEN_HEADER to token)
     }
 
     private companion object {
@@ -115,30 +140,32 @@ class GenerationClient(
 class UngroundedGenerationException : IOException("generation response has no sources")
 
 private class HttpGenerationTransport(private val baseUrl: String) : GenerationTransport {
-    override suspend fun post(path: String, body: String): String = withContext(Dispatchers.IO) {
-        val connection = URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = CONNECT_TIMEOUT_MILLIS
-            connection.readTimeout = READ_TIMEOUT_MILLIS
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            connection.setRequestProperty("Accept", "application/json")
-            connection.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) {
-                connection.inputStream
-            } else {
-                connection.errorStream
-                    ?: throw IOException("Worker returned HTTP $status")
+    override suspend fun post(path: String, body: String, headers: Map<String, String>): String =
+        withContext(Dispatchers.IO) {
+            val connection = URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "POST"
+                connection.connectTimeout = CONNECT_TIMEOUT_MILLIS
+                connection.readTimeout = READ_TIMEOUT_MILLIS
+                connection.doOutput = true
+                headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                connection.setRequestProperty("Accept", "application/json")
+                connection.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
+                val status = connection.responseCode
+                val stream = if (status in 200..299) {
+                    connection.inputStream
+                } else {
+                    connection.errorStream
+                        ?: throw IOException("Worker returned HTTP $status")
+                }
+                val bytes = stream.use { it.readBounded(MAX_RESPONSE_BYTES) }
+                if (status !in 200..299) throw IOException("Worker returned HTTP $status")
+                bytes.toString(Charsets.UTF_8)
+            } finally {
+                connection.disconnect()
             }
-            val bytes = stream.use { it.readBounded(MAX_RESPONSE_BYTES) }
-            if (status !in 200..299) throw IOException("Worker returned HTTP $status")
-            bytes.toString(Charsets.UTF_8)
-        } finally {
-            connection.disconnect()
         }
-    }
 
     private companion object {
         /** A dead endpoint must fail fast; only the response wait is allowed to be slow. */

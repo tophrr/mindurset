@@ -643,7 +643,7 @@ private class FakeTransport(private val response: String) : GenerationTransport 
     val paths = mutableListOf<String>()
     val bodies = mutableListOf<String>()
 
-    override suspend fun post(path: String, body: String): String {
+    override suspend fun post(path: String, body: String, headers: Map<String, String>): String {
         paths += path
         bodies += body
         return response
@@ -651,14 +651,15 @@ private class FakeTransport(private val response: String) : GenerationTransport 
 }
 
 private class FailingTransport : GenerationTransport {
-    override suspend fun post(path: String, body: String): String = throw IOException("worker unreachable")
+    override suspend fun post(path: String, body: String, headers: Map<String, String>): String =
+        throw IOException("worker unreachable")
 }
 
 private class NeverCalledTransport : GenerationTransport {
     var calls = 0
         private set
 
-    override suspend fun post(path: String, body: String): String {
+    override suspend fun post(path: String, body: String, headers: Map<String, String>): String {
         calls += 1
         throw AssertionError("the client must not be called: $path")
     }

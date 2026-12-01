@@ -861,7 +861,7 @@ class CompanionViewModelTest {
         var lastBody: String? = null
             private set
 
-        override suspend fun post(path: String, body: String): String {
+        override suspend fun post(path: String, body: String, headers: Map<String, String>): String {
             lastPath = path
             lastBody = body
             return queued.removeAt(0)
@@ -872,7 +872,7 @@ class CompanionViewModelTest {
     private class FailOnceTransport(private val thenSucceed: String) : GenerationTransport {
         private var failed = false
 
-        override suspend fun post(path: String, body: String): String {
+        override suspend fun post(path: String, body: String, headers: Map<String, String>): String {
             if (!failed) {
                 failed = true
                 throw java.io.IOException("no route to host")
@@ -886,7 +886,7 @@ class CompanionViewModelTest {
         var calls = 0
             private set
 
-        override suspend fun post(path: String, body: String): String {
+        override suspend fun post(path: String, body: String, headers: Map<String, String>): String {
             calls += 1
             throw java.io.IOException("no route to host")
         }
@@ -897,7 +897,7 @@ class CompanionViewModelTest {
         var calls = 0
             private set
 
-        override suspend fun post(path: String, body: String): String {
+        override suspend fun post(path: String, body: String, headers: Map<String, String>): String {
             calls += 1
             throw AssertionError("the client must not be called: $path")
         }

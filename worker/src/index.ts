@@ -11,6 +11,7 @@
 // guardrail rejections return a contract-valid 200 with
 // model_version "guardrail-signpost-v1".
 
+import { isClientAuthorized } from "./client-token";
 import { handleMirrorRequest, type MirrorEnv } from "./mirror";
 import { health, runGeneration, runReframeStream, type Env, type GenerationKind } from "./pipeline";
 
@@ -77,13 +78,24 @@ export default {
         : json({ error: "method_not_allowed" }, 405);
     }
 
-    const { MIRROR: _mirror, FIREBASE_PROJECT_ID: _projectId, ...generationEnv } = env;
+    const {
+      MIRROR: _mirror,
+      FIREBASE_PROJECT_ID: _projectId,
+      CLIENT_TOKEN: clientToken,
+      ...generationEnv
+    } = env;
 
     const isStreamReframe = pathname === "/v1/reframe/stream";
     const kind = isStreamReframe ? null : generationKind(pathname);
     if (isStreamReframe || kind !== null) {
       if (method !== "POST") {
         return json({ error: "method_not_allowed" }, 405);
+      }
+
+      // Before the limiter and before the body: an unauthenticated caller must not
+      // spend a rate-limit slot or a JSON parse, and the refusal is a fixed shape.
+      if (!isClientAuthorized(request, clientToken)) {
+        return json({ error: "unauthorized" }, 401);
       }
 
       const limiter = generationEnv.RATE_LIMITER;
