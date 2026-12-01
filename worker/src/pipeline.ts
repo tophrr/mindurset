@@ -20,7 +20,9 @@ import {
   type RiskAssessment,
 } from "./guardrails";
 import {
+  aiGatewayGeminiClient,
   localModelClient,
+  openAiCompatibleClient,
   workersAiClient,
   type AiBinding,
   type ModelClient,
@@ -42,6 +44,16 @@ export interface Env {
   AI?: AiBinding;
   /** Optional non-secret override for the model id. */
   MODEL_ID?: string;
+  /** AI Gateway id used when MODEL_ID is a third-party model (`author/model`). */
+  GATEWAY_ID?: string;
+  /** OpenAI-compatible base URL; when set, generation goes there instead of the AI binding. */
+  MODEL_BASE_URL?: string;
+  /** Secret key for MODEL_BASE_URL. Stored with `wrangler secret put`, never in wrangler.toml. */
+  MODEL_API_KEY?: string;
+  /** AI Gateway provider-native base URL, e.g. .../v1/<account>/<gateway>/google-ai-studio. */
+  AIG_BASE_URL?: string;
+  /** Secret for the authenticated gateway (`cf-aig-authorization`). Never in wrangler.toml. */
+  AIG_TOKEN?: string;
   /** "local" enables the deterministic dev adapter; never set this in production. */
   DEV_MODEL?: string;
   /** Platform rate limiting binding declared as [[ratelimits]] in wrangler.toml. */
@@ -321,9 +333,24 @@ export function health(env: Env = {}): { ok: true; build: string } {
 
 function selectModelClient(env: Env): ModelClient | null {
   if (env.DEV_MODEL?.trim().toLowerCase() === "local") return localModelClient();
+  const models = (env.MODEL_ID?.trim() || MODEL_ID)
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+  const model = models[0] ?? MODEL_ID;
+  const gatewayBase = env.AIG_BASE_URL?.trim();
+  if (gatewayBase) {
+    const token = env.AIG_TOKEN?.trim();
+    return token ? aiGatewayGeminiClient(gatewayBase, token, models) : null;
+  }
+  const baseUrl = env.MODEL_BASE_URL?.trim();
+  if (baseUrl) {
+    const apiKey = env.MODEL_API_KEY?.trim();
+    return apiKey ? openAiCompatibleClient(baseUrl, apiKey, models) : null;
+  }
   const ai = env.AI;
   if (!ai) return null;
-  return workersAiClient(ai, env.MODEL_ID?.trim() || MODEL_ID);
+  return workersAiClient(ai, model, env.GATEWAY_ID?.trim() || undefined);
 }
 
 async function executeGeneration(
