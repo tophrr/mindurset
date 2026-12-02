@@ -118,14 +118,17 @@ export function openAiCompatibleClient(
       return served;
     },
     async generate(input) {
-      for (const model of models) {
+      for (const model of attemptOrder(models)) {
         for (let attempt = 0; attempt < 2; attempt += 1) {
           const result = await requestDraft(endpoint, apiKey, model, input);
           if (result.kind === "draft") {
             served = model;
             return result.draft;
           }
-          if (result.kind === "transient") continue;
+          if (result.kind === "transient") {
+            markCooling(model, Date.now());
+            continue;
+          }
           break;
         }
       }
@@ -135,6 +138,42 @@ export function openAiCompatibleClient(
 }
 
 type Attempt = { kind: "draft"; draft: Record<string, unknown> } | { kind: "transient" } | { kind: "failed" };
+
+/**
+ * How long a model that answered 429/5xx is moved to the back of the queue.
+ *
+ * A provider spike lasts seconds to minutes, so hammering the same model on every
+ * request only adds latency to each one. Requesting the ids after it is enough:
+ * no timer, no config, and the original order returns as soon as the cooldown
+ * expires. Reset between tests with [resetModelCooldowns].
+ */
+export const MODEL_COOLDOWN_MS = 60_000;
+const cooldownUntil = new Map<string, number>();
+
+export function resetModelCooldowns(): void {
+  cooldownUntil.clear();
+}
+
+function isCooling(model: string, now: number): boolean {
+  const until = cooldownUntil.get(model);
+  if (until === undefined) return false;
+  if (until <= now) {
+    cooldownUntil.delete(model);
+    return false;
+  }
+  return true;
+}
+
+function markCooling(model: string, now: number): void {
+  cooldownUntil.set(model, now + MODEL_COOLDOWN_MS);
+}
+
+/** Models in a spike go last; the author's order holds inside each group. */
+export function attemptOrder(models: readonly string[], now = Date.now()): string[] {
+  const cool = models.filter((model) => isCooling(model, now));
+  const ready = models.filter((model) => !cool.includes(model));
+  return [...ready, ...cool];
+}
 
 /** A 429 or 5xx is a provider spike worth one immediate retry; anything else is final. */
 async function requestDraft(
@@ -185,14 +224,17 @@ export function aiGatewayGeminiClient(
       return served;
     },
     async generate(input) {
-      for (const model of models) {
+      for (const model of attemptOrder(models)) {
         for (let attempt = 0; attempt < 2; attempt += 1) {
           const result = await requestGeminiDraft(root, token, model, input);
           if (result.kind === "draft") {
             served = model;
             return result.draft;
           }
-          if (result.kind === "transient") continue;
+          if (result.kind === "transient") {
+            markCooling(model, Date.now());
+            continue;
+          }
           break;
         }
       }
