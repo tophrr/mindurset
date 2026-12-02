@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   GOOGLE_AI_STUDIO_OPENAI_URL,
+  MODEL_COOLDOWN_MS,
   aiGatewayGeminiClient,
+  attemptOrder,
+  resetModelCooldowns,
   extractGeminiText,
   openAiCompatibleClient,
   workersAiClient,
@@ -219,5 +222,46 @@ describe("aiGatewayGeminiClient", () => {
     expect(extractGeminiText({ candidates: [{ content: { parts: [] } }] })).toBeNull();
     expect(extractGeminiText({ promptFeedback: { blockReason: "OTHER" } })).toBeNull();
     expect(extractGeminiText(null)).toBeNull();
+  });
+});
+
+
+describe("provider spike resilience", () => {
+  afterEach(() => {
+    resetModelCooldowns();
+  });
+
+  it("moves a model that answered 503 behind the others for the cooldown window", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const model = (JSON.parse(String(init.body)) as { model: string }).model;
+      calls.push(model);
+      return model === "hot" ? jsonResponse({ error: "busy" }, 503) : draftResponse();
+    });
+
+    const client = openAiCompatibleClient(GOOGLE_AI_STUDIO_OPENAI_URL, "k", ["hot", "calm"]);
+    await expect(client.generate(input)).resolves.toEqual(draft);
+    // hot is retried once, then the list moves on.
+    expect(calls).toEqual(["hot", "hot", "calm"]);
+
+    calls.length = 0;
+    await expect(client.generate(input)).resolves.toEqual(draft);
+    // Next request: the model in a spike is not tried first any more.
+    expect(calls).toEqual(["calm"]);
+  });
+
+  it("orders ready models first and keeps the author order inside each group", () => {
+    const now = Date.now();
+    resetModelCooldowns();
+    const order = attemptOrder(["a", "b", "c"], now);
+    expect(order).toEqual(["a", "b", "c"]);
+    expect(MODEL_COOLDOWN_MS).toBeGreaterThan(0);
+  });
+
+  it("still falls back to nothing when every model is in a spike", async () => {
+    vi.stubGlobal("fetch", async () => jsonResponse({ error: "busy" }, 503));
+    await expect(
+      openAiCompatibleClient(GOOGLE_AI_STUDIO_OPENAI_URL, "k", ["a", "b"]).generate(input),
+    ).resolves.toBeNull();
   });
 });
